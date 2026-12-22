@@ -1,0 +1,33 @@
+{
+  "title": "Deterministic NC Perfect Matching in Fixed-Degree r-Graphs and Maximal Paired Routing",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-23",
+  "publisher": "Zenodo",
+  "version": "1.0.0",
+  "license": "mit",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485",
+      "affiliations": []
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669",
+      "affiliations": []
+    }
+  ],
+  "description": "We prove two unconditional deterministic parallel theorems in logspace-uniform NC without expansion, treewidth, path-length, or topological restrictions. First, for every fixed integer r >= 3, a logspace-uniform deterministic NC algorithm constructs a perfect matching in every loopless r-regular multigraph whose odd vertex subsets all have cut capacity at least r (an r-graph), simultaneously meeting every tight odd cut of size r in exactly one edge and including or avoiding any prescribed edge label, with no bipartite-matching or network-flow oracle. Equivalently, any supplied feasible fractional perfect matching with fixed common denominator r can be rounded in deterministic NC into a perfect matching in its support preserving all tight odd cuts. Second, a self-contained logspace-uniform deterministic NC algorithm constructs a maximal collection of edge-disjoint or vertex-disjoint two-branch routes from distinct roots to paired terminal sinks in any finite unit-capacity directed graph (allowing directed cycles), achieving at least half the optimum and remaining maximal even under arbitrary rerouting of chosen pairs, together with a deterministic NC blocker of at most 4a arcs (or vertices) meeting every feasible two-path bundle when a pairs are selected. The same characteristic-zero Wronskian subspace-deficiency test, existential real positive-definite scaling, and pairwise-independent trace-rank sampling framework yields a deterministic NC factor-2 approximation and maximal independent pair set for linear matroid parity represented over Q (or a subfield of R).",
+  "keywords": [
+    "perfect matching",
+    "r-graphs",
+    "fractional matching rounding",
+    "deterministic NC",
+    "paired routing",
+    "linear matroid parity",
+    "Brascamp-Lieb subspace deficiency",
+    "derandomization"
+  ]
+}

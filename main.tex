@@ -88,14 +88,16 @@ The output attains at least half the maximum number of routed pairs and
 remains maximal even if all chosen routes may be arbitrarily rerouted while
 retaining their selected terminal pairs; moreover, from a reroutably maximal
 packing of $a$ pairs, deterministic $\NC$ constructs a blocker of at most $4a$
-arcs (or vertices) hitting every feasible two-path bundle. The method builds
-its own characteristic-zero Wronskian rank test, deterministic $\NC$
-bipartite $0/1$ minimum-weight search, simultaneous linkage slot quotient,
-exact Brascamp--Lieb subspace-deficiency integer dimension test, existential
-real positive-definite scaling, and pairwise-independent trace-rank sampling.
-The same framework yields a deterministic $\NC$ factor-$2$ approximation and
-maximal independent pair set for linear matroid parity represented over
-$\QQ$ (or a subfield of $\RR$).
+arcs (or vertices) hitting every feasible two-path bundle. The method uses inline characteristic-zero Wronskian constructions for
+bipartite $0/1$ minimum-weight search, simultaneous linkage slot quotients,
+and exact Brascamp--Lieb subspace-deficiency testing, and combines them with
+existential real positive-definite scaling, pairwise-independent trace-rank
+sampling, and contracted rerouting to extract integral paired routes. The
+same framework yields a deterministic $\NC$ factor-$2$ approximation and
+maximal independent pair set for linear matroid parity explicitly
+represented over $\QQ$ (and over any fixed effective subfield of $\RR$
+equipped with logspace-uniform $\NC$ exact linear-algebra primitives with
+polynomial output lengths).
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
@@ -105,7 +107,9 @@ remains open, despite the randomized $\RNC$ algorithms of Karp, Upfal and
 Wigderson~\cite{kuw} and Mulmuley, Vazirani and Vazirani~\cite{mvv}, the
 deterministic $\qNC$ breakthrough of Svensson and Tarnawski~\cite{st}
 (sharpened to $\qNC^2$ in~\cite{pw-qnc}), and the recent deterministic $\NC$
-algorithms for bipartite matching~\cite{cggrt,ks}. Two structural bottlenecks
+breakthrough for bipartite matching detection and search by Chatterjee,
+Ghosh, Gurjar, Raj and Thierauf~\cite{cggrt} (with a simplified detection
+criterion due to Kopparty and Saraf~\cite{ks}). Two structural bottlenecks
 stand out in parallel matching theory: rounding a feasible point of Edmonds'
 perfect-matching polytope without losing odd-cut tightness, and packing
 vertex-disjoint paired routes (such as shortest augmenting paths after
@@ -127,8 +131,9 @@ uniform vector $x_e=1/r$ lies in Edmonds' perfect-matching
 polytope~\cite{ed-poly}. For $r=3$, the $3$-graphs are precisely the
 bridgeless loopless cubic multigraphs of Petersen's theorem~\cite{petersen},
 for which a deterministic $\NC$ construction of well-spread perfect matchings
-was recently obtained in~\cite{pw-petersen}. Our first main theorem extends
-deterministic $\NC$ construction to every fixed degree $r\ge 3$.
+was recently obtained in~\cite[Theorem~1]{pw-petersen}. Our first main
+theorem extends deterministic $\NC$ construction to every fixed degree
+$r\ge 3$.
 
 \begin{theorem}[Fixed-degree $r$-graphs in deterministic $\NC$]\label{thm:rgraph}
 For every fixed integer $r\ge 3$, there is a logspace-uniform family of
@@ -158,24 +163,26 @@ $\sum_{e\in\bd v} x_e = 1$ for every vertex $v$, and
 $\sum_{e\in\bd S} x_e \ge 1$ for every odd vertex set $S$. Then a
 logspace-uniform deterministic $\NC$ algorithm outputs a perfect matching in
 the support of $x$ meeting every tight odd cut ($\sum_{e\in\bd S} x_e = 1$)
-in exactly one edge. Any specified edge with $x_e > 0$ can be required, and
-any specified edge with $x_e < 1$ can be forbidden.
+in exactly one edge. Any specified edge with $x_e > 0$ can be required, and any specified edge
+with $x_e < 1$ can be forbidden (avoiding all copies of that original edge).
 \end{corollary}
 
 In particular, Theorem~\ref{thm:rgraph} removes the expansion hypothesis from
-the regular-graph rounding theorem of~\cite{pw-qnc} whenever $r$ is fixed.
-The dependence of circuit constants on $r$ is essential to our proof: finding
-a fractional point $x$ in an arbitrary graph, or rounding when the
-denominator $r$ grows with $n$, remains open in deterministic $\NC$.
+the regular-graph rounding theorem of~\cite[Theorem~6]{pw-qnc} whenever $r$
+is fixed. The dependence of circuit constants (and the finite small-order
+threshold) on the fixed integer $r$ is essential to our proof: finding a
+fractional point $x$ in an arbitrary graph, or rounding when the denominator
+$r$ grows with $n$, remains open in deterministic $\NC$.
 
 \subhead{Part II: Maximal paired routing, matroid parity over $\QQ$, and $4a$-blockers}
 Consider a finite directed graph $D=(V,A)$ (which may contain directed
 cycles) with unit-capacity labelled arcs, a distinguished source $s\in V$,
 and $M\ge 1$ pairs of private terminal sinks $(a_i,b_i)$ for
-$i\in\{1,\dots,M\}$, each terminal having in-degree $1$ and out-degree $0$
-(achieved by attaching a private final arc). A \emph{paired routing} selects
+$i\in\{1,\dots,M\}$ that are pairwise distinct and distinct from $s$, each
+terminal having in-degree $1$ and out-degree $0$ (achieved by attaching a
+fresh private final arc to each terminal). A \emph{paired routing} selects
 a subset $I\subseteq\{1,\dots,M\}$ and a collection of $2|I|$ edge-disjoint
-directed paths from $s$ to all terminals in $E_I=\{a_i,b_i : i\in I\}$. By
+simple directed paths from $s$ to all terminals in $E_I=\{a_i,b_i : i\in I\}$. By
 standard vertex splitting and adding a common source feeding distinct roots,
 the same model captures vertex-disjoint two-branch routes from distinct roots
 to paired terminal sinks. Our second main theorem gives a completely
@@ -184,10 +191,11 @@ reroutable $1/2$-approximation and an explicit linear-size blocker.
 
 \begin{theorem}[Deterministic $\NC$ maximal paired routing]\label{thm:paired}
 Given a finite unit-capacity directed graph $D$ (possibly containing directed
-cycles) with source $s$ and $M\ge 1$ terminal sink pairs $(a_i,b_i)$, a
-self-contained logspace-uniform deterministic $\NC$ algorithm constructs a
-subset $A\subseteq\{1,\dots,M\}$ of completed pairs together with explicit
-edge-disjoint paths from $s$ to $E_A$ such that:
+cycles) with source $s$ and $M\ge 1$ pairs of pairwise distinct private
+terminal sinks $(a_i,b_i)$ distinct from $s$, a self-contained
+logspace-uniform deterministic $\NC$ algorithm constructs a subset
+$A\subseteq\{1,\dots,M\}$ of completed pairs together with explicit
+edge-disjoint simple directed paths from $s$ to $E_A$ such that:
 \begin{enumerate}
 \item[(a)] $|A|\ge k/2$, where $k$ is the maximum number of simultaneously
 routable pairs;
@@ -213,27 +221,45 @@ same blocking property.
 \begin{corollary}[Linear matroid parity over $\QQ$ and shortest augmentations]\label{cor:parity}
 \leavevmode
 \begin{enumerate}
-\item[(a)] Given a linear matroid explicitly represented over $\QQ$ (or any
-subfield of $\RR$ with exact $\NC$ arithmetic) whose ground set is
-partitioned into $M$ pairs of vectors, a logspace-uniform deterministic $\NC$
-algorithm constructs a maximal independent set of pairs of size at least
-half the maximum parity size, with the first round alone finding at least a
-$1/(4096\lceil\log_2(M+2)\rceil)$ fraction of the optimum.
-\item[(b)] Combined with the simultaneous common contraction of~\cite{pw-qnc}
-for unit-cost augmenting paths in an arbitrary graph with a current matching,
-Theorem~\ref{thm:paired} constructs in logspace-uniform deterministic $\NC$ a
-maximal collection of vertex-disjoint shortest simple augmenting paths of
-unrestricted length, achieving at least half the maximum packing within the
-contracted shortest-path network.
+\item[(a)] Given a linear matroid explicitly represented over $\QQ$ (in
+standard binary rational encoding) whose ground set is partitioned into $M$
+pairs of vectors, a logspace-uniform deterministic $\NC$ algorithm constructs
+a maximal independent set of pairs of size at least half the maximum parity
+size, with the first round alone finding at least a
+$1/(4096\lceil\log_2(M+2)\rceil)$ fraction of the optimum. More generally,
+the same algorithm and guarantees hold over any fixed effective subfield
+$K\subseteq\RR$ equipped with logspace-uniform $\NC$ algorithms producing
+polynomial-length representations for zero testing, exact matrix rank, pivot
+selection, the polynomial/Taylor matrix constructions of
+Sections~\ref{sec:wronskian} and~\ref{sec:dim-test}, and quotient
+coordinates.
+\item[(b)] Conditional on the simultaneous unit-cost common contraction
+theorem of Peng and Wu~\cite[Theorem~4]{pw-qnc} for shortest augmenting paths
+in an arbitrary graph with a current matching, combining that contraction
+with Theorem~\ref{thm:paired} constructs in logspace-uniform deterministic
+$\NC$ a maximal collection of vertex-disjoint shortest simple augmenting
+paths of unrestricted length, achieving at least half the maximum number of
+vertex-disjoint shortest augmenting paths (equivalently, half the optimum of
+the contracted shortest-path network).
 \end{enumerate}
 \end{corollary}
 
-The field qualification in Corollary~\ref{cor:parity}(a) is substantive: our
-Wronskian polynomial rank test uses characteristic zero, and our existential
-scaling argument uses real positive-definite matrices and inner products.
-Notice also that Theorem~\ref{thm:paired} and Corollary~\ref{cor:parity}(a)
-construct a maximal solution and a factor-$2$ approximation; computing exact
-linear matroid parity in $\NC$ remains open.
+The computational field hypothesis in Corollary~\ref{cor:parity}(a) is
+substantive: unconditionally, our Boolean $\NC$ result holds over binary
+$\QQ$ (where Section~\ref{sec:linalg} implements all required exact linear
+algebra with polynomial bit lengths); over a general subfield
+$K\subseteq\RR$, merely assuming exact $\NC$ elementary arithmetic is not
+enough without bounding representation lengths across iterated matrix
+operations. Analytically, Lemma~\ref{lem:wronskian} and the group-independence
+argument hold over any characteristic-zero field, while
+Lemma~\ref{lem:scaling} extends scalars to $\RR$ (preserving ranks and
+subspace deficiency). Note also that Corollary~\ref{cor:parity}(b) relies on
+the external preprint theorem~\cite[Theorem~4]{pw-qnc} (whereas
+Theorems~\ref{thm:rgraph} and~\ref{thm:paired} and
+Corollaries~\ref{cor:round}, \ref{cor:blocker}, and~\ref{cor:parity}(a) are
+self-contained), and that Theorem~\ref{thm:paired} and
+Corollary~\ref{cor:parity}(a) construct a maximal solution and a factor-$2$
+approximation; computing exact linear matroid parity in $\NC$ remains open.
 
 \subhead{Overview of techniques}
 For Theorem~\ref{thm:rgraph} (Sections~\ref{sec:rgraph-red}--\ref{sec:rgraph-count}),
@@ -270,34 +296,49 @@ even across crossing cuts.
 \end{itemize}
 
 For Theorem~\ref{thm:paired} (Sections~\ref{sec:paired-setup}--\ref{sec:paired-rounds}),
-we avoid derandomizing random-order greedy prefixes. Instead, building on the
-polynomial method of Chatterjee, Ghosh, Gurjar, Raj and
-Thierauf~\cite{cggrt} and Kopparty and Saraf~\cite{ks}, we develop a
-self-contained deterministic $\NC$ stack:
+we avoid derandomizing random-order greedy prefixes. Deterministic $\NC$
+algorithms for polynomially weighted bipartite matching search and for full
+noncommutative rank were already established by Chatterjee, Ghosh, Gurjar,
+Raj and Thierauf~\cite{cggrt} (with a simplified detection criterion due to
+Kopparty and Saraf~\cite{ks}), which via Oki and Soma~\cite{os25} and a
+standard matrix-space reduction also place the fractional linear matroid
+parity value and the subspace-deficiency integer $\Delta$ in $\NC$. However,
+fractional parity alone cannot extract integral pairs (for example, three
+coordinate pairs $\{e_1,e_2\},\{e_2,e_3\},\{e_3,e_1\}$ have fractional
+optimum $3/2$ but integral optimum $1$). Our new algorithmic contribution in
+Part~II is a deterministic $\NC$ method for extracting many \emph{integral}
+independent pairs per round and boosting them to a reroutably maximal
+$1/2$-approximation and $4a$-blocker; to keep Part~II self-contained without
+invoking external oracles, we also provide inline Wronskian constructions for
+the underlying rank and $0/1$ flow primitives:
 \begin{itemize}
-\item \emph{Simultaneous linkage subspaces and $0/1$ flow search.} Using
-Wronskian multiplicity bounds over $\QQ$ (Section~\ref{sec:wronskian}), we
-first derive a self-contained deterministic $\NC$ algorithm for $0/1$
-minimum-weight bipartite matching and unit-capacity network flow
-(Section~\ref{sec:bip-search}), and then represent the linkage ranks $r(I)$
-of \emph{all} subsets $I\subseteq\{1,\dots,M\}$ simultaneously up to tiny
-additive error via a quotient subspace family $\{L_i\}_{i=1}^M$ of exact
-dimension $2D$ each (Section~\ref{sec:slot-quotient}).
-\item \emph{Brascamp--Lieb subspace deficiency and existential scaling.} We
-give a deterministic $\NC$ algorithm computing the exact integer deficiency
+\item \emph{Inline Wronskian rank, $0/1$ flow search, and simultaneous
+linkage subspaces.} Starting from a characteristic-zero Wronskian
+multiplicity bound over $\QQ$ (Section~\ref{sec:wronskian}), we include an
+inline deterministic $\NC$ algorithm for $0/1$ minimum-weight bipartite
+matching and unit-capacity simple-path flow (Section~\ref{sec:bip-search}),
+and then introduce a simultaneous quotient subspace family $\{L_i\}_{i=1}^M$
+of exact dimension $2D$ each representing the linkage ranks $r(I)$ of
+\emph{all} subsets $I\subseteq\{1,\dots,M\}$ up to tiny additive error
+without requiring an exact deterministic gammoid representation
+(Section~\ref{sec:slot-quotient}).
+\item \emph{Integral extraction via subspace deficiency, existential scaling,
+and contracted rerouting.} Using an inline $W$-valued Wronskian rank test
+for the exact integer deficiency
 $\Delta=\max_{S\le W}(\sum_i\dim(L_i\cap S)-q\dim S)$ and every intersection
-dimension $\dim(L_i\cap S_*)$ at the unique largest maximizer $S_*$ via a
-$W$-valued Wronskian rank test (Section~\ref{sec:dim-test}). When $\Delta$ is
-large, peeling pairs heavily intersecting $S_*$ loses less than half the
-optimum by a harmonic sum. When $\Delta\le mD/8$, an \emph{existential}
-Forster--Barthe real positive-definite scaling~\cite{forster,barthe}
-(Section~\ref{sec:scaling}, never computed by the circuit) yields projections
-$\sum_i P_i\preceq (q+1)I$, certifying that a pairwise-independent sample of
-density $p=1/(8(q+1))$ achieves $\Exp[R(J)/D-|J|]\ge \frac{41}{64}pm$.
-Evaluating the polynomial-size residue-cell family on original linkage ranks
-extracts $\Omega(k/\log M)$ pairs deterministically per round, and
-rerouting via contracted ranks and parallel prefix bases boosts the guarantee
-to $1/2$ and reroutable maximality (Sections~\ref{sec:paired-rounds}--\ref{sec:blocker}).
+dimension $\dim(L_i\cap S_*)$ at the unique largest maximizer $S_*$
+(Section~\ref{sec:dim-test}), we peel pairs heavily intersecting $S_*$ when
+$\Delta$ is large (losing less than half the integral optimum by a harmonic
+sum). When $\Delta\le mD/8$, an \emph{existential} Forster--Barthe real
+positive-definite scaling~\cite{forster,barthe} (Section~\ref{sec:scaling},
+never computed by the circuit) yields projections $\sum_i P_i\preceq (q+1)I$,
+certifying that a pairwise-independent sample of density $p=1/(8(q+1))$
+achieves $\Exp[R(J)/D-|J|]\ge \frac{41}{64}pm$. Evaluating the
+polynomial-size residue-cell family on original linkage ranks extracts
+$\Omega(k/\log M)$ integral pairs deterministically per round, and rerouting
+via contracted ranks and parallel prefix bases boosts the guarantee to $1/2$,
+reroutable maximality, and the $4a$-blocker
+(Sections~\ref{sec:paired-rounds}--\ref{sec:blocker}).
 \end{itemize}
 
 \subhead{Related work}
@@ -305,17 +346,28 @@ For $r$-graphs, Seymour~\cite{seymour} introduced the class in connection
 with multi-colourings and Fulkerson's conjecture; for $r=3$, sequential
 near-linear algorithms for perfect matchings and well-spread perfect
 matchings were given by Biedl, Bose, Demaine and Lubiw~\cite{bbdl}, Diks and
-Sta\'nczyk~\cite{ds}, and Ghanbari and \v{S}\'amal~\cite{gs25,gs26}, while
-deterministic $\NC$ for $r=3$ was established in~\cite{pw-petersen}. In
-contrast, unrestricted regular graphs are $\mathsf{AC}^0$-hard for general
-matching~\cite{dkreg}, and Anari and Vazirani~\cite{av} placed planar and
-bounded-genus perfect matching in deterministic $\NC$. For bipartite
-matching, Fenner, Gurjar and Thierauf~\cite{fgt} gave $\qNC^2$, and
-Chatterjee et al.~\cite{cggrt} together with Kopparty and Saraf~\cite{ks}
-achieved deterministic $\NC$. Linear matroid parity was solved in polynomial
-time by Lov\'asz~\cite{lovasz}; fractional linear matroid matching was placed
-in $\qNC$ by Gurjar, Oki and Raj~\cite{gor}, while exact linear matroid
-parity in $\NC$ remains open.
+Sta\'nczyk~\cite{ds}, and Ghanbari and \v{S}\'amal (whose WG~2025
+algorithm~\cite{gs25} covers $3$-edge-connected cubic graphs and whose
+MFCS~2026 algorithm~\cite{gs26} achieves $O(n\log^4 n)$ time on all
+bridgeless cubic graphs, with prescribed-edge guarantees in the
+$3$-edge-connected case), while deterministic $\NC$ for $r=3$ was
+established in the preprint~\cite[Theorem~1]{pw-petersen}. In contrast,
+unrestricted regular graphs are $\mathsf{AC}^0$-hard for general
+matching~\cite{dkreg}, Anari and Vazirani~\cite{av} placed planar and
+bounded-genus perfect matching in deterministic $\NC$, and the
+preprint~\cite[Theorems~1, 4, and~6]{pw-qnc} gave $\qNC^2$ for general
+matching, a common shortest-augmenting-path contraction, and deterministic
+$\NC$ regular-graph rounding under normalized expansion. For bipartite
+matching, Fenner, Gurjar and Thierauf~\cite{fgt} gave $\qNC^2$, Chatterjee,
+Ghosh, Gurjar, Raj and Thierauf~\cite{cggrt} achieved deterministic $\NC$ for
+detection, search, polynomially weighted bipartite matching, weighted common
+bases of two linear matroids, and full noncommutative rank, and Kopparty and
+Saraf~\cite{ks} gave a simplified detection criterion with improved
+parameters. Linear matroid parity was solved in polynomial time by
+Lov\'asz~\cite{lovasz,lovasz81}; Oki and Soma~\cite{os25} identified twice
+the fractional linear matroid parity optimum with noncommutative rank, and
+Gurjar, Oki and Raj~\cite{gor} placed fractional linear matroid matching in
+$\qNC$, while exact integral linear matroid parity in $\NC$ remains open.
 
 \section{Shared Deterministic Parallel Primitives}\label{sec:primitives}
 
@@ -329,29 +381,36 @@ both parts.
 
 \subsection{Local Edmonds matching and Tutte parity}\label{sec:edmonds}
 
-On any graph $J$ of polylogarithmic order $O(\polylog N)$, a maximum matching
-is computable in logspace-uniform $\NC$ by unrolling Edmonds' alternating
-forest algorithm~\cite{ed}. Starting from any matching, grow an alternating
-forest rooted at exposed vertices: an edge from an outer node to an unreached
-vertex adds the latter as an inner child and its matched mate as an outer
-child. An edge between outer nodes of distinct trees yields an augmenting
-path; an edge between outer nodes of the same tree determines a least common
-ancestor (which is outer, since every inner node has degree one below) and
-contracts the resulting odd cycle into a single outer node, retaining
-external edge labels and endpoints. Each contraction merges an odd number of
-odd nodes into an odd node admitting an internal matching missing its base;
-an augmentation in the quotient lifts in reverse contraction order by taking
-the unique even pairing around each contracted cycle after deleting the port
-selected by its outside edge. At a stall, deleting all inner singletons
+On any graph $J$ of polylogarithmic order $O(\polylog N)$ with bounded edge
+multiplicities (supplied in compact adjacency representation, so
+$|E(J)|=O(\polylog N)$), a maximum matching is computable in logspace-uniform
+$\NC$ by unrolling Edmonds' alternating forest algorithm~\cite{ed}. Starting
+from any matching, grow an alternating forest rooted at exposed vertices: an
+edge from an outer node to an unreached vertex adds the latter as an inner
+child and its matched mate as an outer child. An edge between outer nodes of
+distinct trees yields an augmenting path; an edge between outer nodes of the
+same tree determines a least common ancestor (which is outer, since every
+inner node has degree one below) and contracts the resulting odd cycle into a
+single outer node, retaining external edge labels and endpoints. Each
+contraction merges an odd number of odd nodes into an odd node admitting an
+internal matching missing its base. When an augmentation occurs in the
+quotient (possibly in another tree), expand all contracted blossoms in
+reverse contraction order: each blossom incident to a matched outside edge
+takes the unique even pairing around its cycle after deleting the port
+selected by that outside edge, whereas any still-exposed contracted blossom
+(which has no outside matched port) keeps its base exposed and takes the
+unique even pairing on the remaining cycle vertices; the next phase then
+restarts from the lifted matching. At a stall, deleting all inner singletons
 leaves each outer node as a distinct odd component of $J$, certifying
 optimality and proving Tutte's sufficiency condition: $J$ has a perfect
 matching whenever $o(J-S)\le |S|$ for all $S\subseteq V(J)$, where $o(\cdot)$
 counts odd components.
 
-On a graph of order $O(\polylog N)$, Edmonds' algorithm executes
-$O(\polylog N)$ steps on $O(\polylog N)$-bit configurations; unrolling its
-bounded state transitions produces a logspace-uniform $\NC$ circuit (the
-logspace generator indexes only time and cell coordinates).
+On a compactly represented graph of order and edge count $O(\polylog N)$,
+Edmonds' algorithm executes $O(\polylog N)$ steps on $O(\polylog N)$-bit
+configurations; unrolling its bounded state transitions produces a
+logspace-uniform $\NC$ circuit (the logspace generator indexes only time and
+cell coordinates).
 
 \begin{lemma}[Prescribed edges in $r$-graphs]\label{lem:prescribed}
 In any $r$-graph $G$ ($r\ge 1$), every edge label $e=uv$ belongs to a perfect
@@ -456,23 +515,51 @@ element in $I$. Add their footprints to $B$. No element enters $I$ during a
 stage, so $|I|$ drops by a factor $1-1/(8b^2)$ per batch; hence
 $O(b^2\log N)$ batches empty $I$ and halve $d_0$. Since $d_0\le 2^p$, at most
 $p+1$ stages suffice. When $d_0=0$ no residual description avoids $B$,
-certifying maximality. All exact integer/rational score comparisons use
-balanced-tree arithmetic on $O(p)$-bit integers in logspace-uniform $\NC$.
+certifying maximality.
+
+To evaluate and compare rational scores exactly in logspace-uniform $\NC$
+(following the common-denominator product construction
+of~\cite[Lemma~5]{pw-petersen}), observe that individual prefix counts lie in
+$\{0,\dots,2^p\}$ and therefore fit in $p+1$ bits, whereas a reduced sum of
+pair terms can have $\Theta(|I|p)$-bit denominators. At each candidate cell
+outcome (recomputed directly from prefix counts at every bit-fixing step),
+assign every active row $i\in I$ its indicator $a_i=1$ and positive
+completion count $D_i\in\{1,\dots,2^p\}$, assign every inactive row $a_i=0$
+and $D_i=1$, and let $c_{i,v}\in\{0,\dots,D_i\}$ be the number of completions
+for row $i$ covering element $v\in U$. Compute $P_{\mathrm{all}}=\prod_{i\in I} D_i$
+and the exclusion products $E_i=\prod_{j\in I\setminus\{i\}} D_j$ via
+balanced prefix/suffix product trees. Since $1/(D_i D_j) = E_i E_j/P_{\mathrm{all}}^2$
+for $i\ne j$, putting the entire score over the common denominator
+$Q=P_{\mathrm{all}}^2$ (multiplying also by $(4b^2)^2$ if comparing against
+the pre-activation score) yields the exact integer numerator
+\[
+N_{\mathrm{score}} \;=\; P_{\mathrm{all}}^2\sum_{i\in I} a_i
+\;-\; \sum_{v\in U}\Biggl[\Biggl(\sum_{i\in I} a_i E_i c_{i,v}\Biggr)^2
+- \sum_{i\in I} a_i E_i^2 c_{i,v}^2\Biggr],
+\]
+with both $N_{\mathrm{score}}$ and $Q$ having
+$O(|I|(p+1)+\log(|U|+b))=\mathrm{poly}(N)$ bits. Comparing any two candidate
+scores $(N_1,Q_1)$ and $(N_2,Q_2)$ by exact integer cross-products
+$N_1 Q_2 \ge N_2 Q_1$ uses only balanced-tree integer addition and
+multiplication in logspace-uniform $\NC$.
 \end{proof}
 
 \subsection{Explicit-graph maximal independent set}\label{sec:mis}
 
 \begin{lemma}[Deterministic $\NC$ MIS on arbitrary explicit graphs~\cite{luby}]\label{lem:mis}
-Given an arbitrary polynomial-size explicit graph $G=(V,E)$, a
-logspace-uniform deterministic $\NC$ algorithm constructs a maximal
-independent set in $O(\log N)$ rounds.
+Given an arbitrary polynomial-size explicit simple loopless graph $G=(V,E)$
+(any loops or parallel edges in a conflict graph are discarded first without
+affecting independent sets), a logspace-uniform deterministic $\NC$ algorithm
+constructs a maximal independent set in $O(\log N)$ rounds.
 \end{lemma}
 \begin{proof}
-In each round, add all isolated vertices to the independent set and remove
-them. For every remaining vertex $v$ of current degree $d_v\ge 1$, mark $v$
-with probability $q_v=1/(8d_v)$ pairwise independently via
+Maintain a growing independent set $I_{\mathrm{MIS}}$, initially empty. In
+each round, add all isolated vertices to $I_{\mathrm{MIS}}$ and delete them
+from the graph. For every remaining vertex $v$ of current degree $d_v\ge 1$,
+mark $v$ with probability $q_v=1/(8d_v)$ pairwise independently via
 Lemma~\ref{lem:cells}, and assign priority $(d_v,v)$ lexicographically.
-Retain every marked vertex that has no higher-priority marked neighbor.
+Call a marked vertex a \emph{survivor} if it has no higher-priority marked
+neighbor.
 
 Call $v$ \emph{good} if at least $d_v/3$ of its neighbors have degree at most
 $d_v$, and \emph{bad} otherwise. Orienting each edge toward higher priority,
@@ -501,10 +588,13 @@ independence,
 \;=\; s_v\Bigl(\frac78 - \frac{s_v}{2}\Bigr) \;\ge\; \frac{1}{24}\cdot\frac{19}{24} \;>\; \frac{1}{32}.
 \]
 Evaluating $\sum_{v\text{ good}} d_v Z_v$ on every sample of
-Lemma~\ref{lem:cells} finds a mark vector whose surviving independent set
-removes vertices of total degree at least $\frac{1}{32}\cdot\frac{|E|}{2}$,
-eliminating at least $|E|/128$ edges per round. After $O(\log N)$ rounds no
-edges remain.
+Lemma~\ref{lem:cells} finds a mark vector whose surviving independent set $S$
+has closed neighborhood covering vertices of total degree at least
+$\frac{1}{32}\cdot\frac{|E|}{2}$; add $S$ to $I_{\mathrm{MIS}}$ and delete
+$S$ together with all neighbors of $S$ from the remaining graph, eliminating
+at least $|E|/128$ edges per round. After $O(\log N)$ rounds no edges remain,
+and adding all remaining isolated vertices to $I_{\mathrm{MIS}}$ completes a
+maximal independent set.
 \end{proof}
 
 \subsection{Exact rational linear algebra in logspace-uniform NC}\label{sec:linalg}
@@ -525,16 +615,22 @@ has $O(a^2\log a)$ bits), and perform polynomial convolutions and balanced
 tree arithmetic in logspace-uniform $\NC$; the coefficient of $x^a$ gives
 $\det Z$.
 
-For any rational matrix $A$ (clearing denominators by common products), the
-exact rank over $\QQ$ (and hence over $\RR$) equals
-$\deg_z \det(I + z A^{\mathsf T}A)$, since by Cauchy--Binet the coefficient
-of $z^k$ is the sum of squares of all $k\times k$ minors of $A$, which cannot
-cancel over $\RR$. Consequently, a maximal linearly independent subset of
-columns (or rows) is obtained in parallel by keeping every column whose
-addition strictly increases the prefix rank; given an invertible
+For any rational matrix $A$ in standard binary encoding (clearing
+denominators by common products), the exact rank over $\QQ$ (and hence over
+$\RR$) equals $\deg_z \det(I + z A^{\mathsf T}A)$, since by Cauchy--Binet the
+coefficient of $z^k$ is the sum of squares of all $k\times k$ minors of $A$,
+which cannot cancel over $\RR$. Consequently, a maximal linearly independent
+subset of columns (or rows) is obtained in parallel by keeping every column
+whose addition strictly increases the prefix rank; given an invertible
 $r\times r$ pivot submatrix $M$, Cramer's rule expresses $M^{-1}$ via
 $(r-1)\times(r-1)$ minors over $\det M$, keeping all quotient coordinates
-rational with polynomial bit lengths.
+rational with polynomial bit lengths. Across outer rounds in Part~II, we
+always recompute quotients directly from the original input matrix and the
+current selected index set (never iterating uncancelled quotient formulas),
+keeping all bit lengths unconditionally polynomial over $\QQ$. For a fixed
+effective subfield $K\subseteq\RR$, Corollary~\ref{cor:parity}(a) replaces
+these $\QQ$-subroutines by the assumed logspace-uniform $\NC$ primitives with
+polynomial output lengths.
 
 \section{Fixed-Degree \texorpdfstring{$r$}{r}-Graphs: Reductions and Safety Certificates}\label{sec:rgraph-red}
 
@@ -598,10 +694,13 @@ $Y\setminus\{v\}$.
 \end{proof}
 
 We introduce two local shore reductions parameterized by polylogarithmic
-order bound $P$ and constant boundary bound $b_0$ (fixed in
-Section~\ref{sec:rgraph-split}). Components of order at most $2P$ are always
-solved directly in $\NC$ via Section~\ref{sec:edmonds}, deleting both
-endpoints of any prescribed edge first (valid by Lemma~\ref{lem:prescribed}).
+order bound $P$ and constant boundary bound $b_0$ (fixed for each $r$ in
+Section~\ref{sec:rgraph-split}). Components of order at most $2P$ (which have
+at most $rP=O(\polylog N)$ edges in compact representation for fixed $r$) are
+always solved directly in $\NC$ via Section~\ref{sec:edmonds}, deleting both
+endpoints of any required edge first (or requiring another edge label
+incident to an endpoint of a forbidden edge, valid by
+Lemma~\ref{lem:prescribed}).
 
 \subhead{Reduction A (Tight odd shore contraction)}
 For any odd vertex set $Y$ with $3\le |Y|\le P$ and $|\bd Y|=r$ (avoiding
@@ -650,11 +749,13 @@ $Z'\cap X'$ with no larger internal crossing count. Replacing $Z'\cap X'$ by
 $U$ yields a deficient odd cut in the original graph, a contradiction.
 
 For $R_0$, simply take the maximum over the finitely many realizable
-interface types of the minimum order of a realizing model. In the uniform
+interface types of the minimum order of a realizing model (this finite bound
+and the small-order fallback threshold below depend on each fixed $r$; no
+effective uniform bound in variable $r$ is established). In the uniform
 circuit, without needing to compute $R_0$, we enumerate all valid candidate
 models of order up to $\lceil\log_2(h+2)\rceil$ in parallel; for all
-sufficiently large $N$, $\lceil\log_2(h+2)\rceil\ge R_0$, and the number of
-bounded-degree port-labelled models is
+sufficiently large $N$ (depending on fixed $r$), $\lceil\log_2(h+2)\rceil\ge R_0$,
+and the number of bounded-degree port-labelled models is
 $2^{O_{r,b_0}(\log(h+2)\log\log(h+3))}=o(N)$, easily polynomial. Candidate
 shores $X$ are enumerated by deleting at most $b_0$ labelled edges and taking
 unions of the at most $b_0+1$ components; item~(2) is evaluated by deleting
@@ -663,12 +764,13 @@ $b_0+r-1$ components (since every original internal component touches a
 port), and item~(1) uses Section~\ref{sec:edmonds}.
 \end{proof}
 
-Observe also that away from available reductions, every vertex $v$ has
-\emph{support degree at least three}: a vertex with only one neighbor lies in
-a $2$-vertex component (solved locally), and if $v$ has only two neighbors
-$u,w$, then the odd set $\{u,v,w\}$ has internal weight at least $r$ and
-hence boundary at most $3r-2r=r$, making it tight and eligible for
-Reduction~A.
+Observe also that if a vertex $v$ has only one support neighbor it lies in a
+$2$-vertex component (solved locally), and if $v$ has only two support
+neighbors $u,w$, then the odd set $\{u,v,w\}$ has internal weight at least
+$r$ and hence boundary at most $3r-2r=r$; thus $\{u,v,w\}$ is tight and
+eligible for Reduction~A whenever $\{u,v,w\}$ avoids protected vertices (and,
+in Section~\ref{sec:rgraph-split}, whenever its footprint avoids already
+packed reductions).
 
 \subsection{Cycle rotations, copy pointers, and \texorpdfstring{$(r-2)$}{(r-2)}-failure certificates}\label{sec:rgraph-cert}
 
@@ -720,11 +822,14 @@ of failed edge labels of size $0\le |D|\le r-2$ (starting at $D=\varnothing$).
 At each list $D$ with $|D|\le r-2$, the certificate chooses one of two
 options:
 \begin{enumerate}
-\item[(i)] \emph{Small even component:} exhibit the entire connected component
-$K$ of $u$ (or of $v$) in $G'-D$, requiring $|K|\le P$, $|K|$ even, and that
-for \emph{every} further deletion $D'\subseteq E(G'[K])$ of size at most
-$(r-2)-|D|$, the connected component of the chosen endpoint inside $K-D'$
-still has even order.
+\item[(i)] \emph{Small even residual component:} choose an endpoint
+$w\in\{u,v\}$, let $K=V(\mathrm{comp}_{G'-D}(w))$ be the vertex set of its
+connected component in $G'-D$, and let $J=(G'-D)[K]$ be the actual surviving
+residual subgraph on $K$ (so every edge of $D$---including any failed edge with
+both endpoints in $K$---remains deleted in $J$ and is never restored by
+reinducing $K$ in $G'$). Require $|K|\le P$, $|K|$ even, and that for
+\emph{every} further deletion $D'\subseteq E(J)$ of size at most
+$(r-2)-|D|$, the connected component of $w$ in $J-D'$ still has even order.
 \item[(ii)] \emph{Bounded-length walk:} exhibit a walk $W$ of length at most
 $W_{\max}=\polylog N$ joining $u$ and $v$ in $G'-D$, and if $|D|<r-2$,
 recursively certify the same pair $\{u,v\}$ at $D\cup\{f\}$ for every step
@@ -734,8 +839,9 @@ At depth $|D|=r-2$, option~(ii) requires no further recursion. The
 \emph{footprint} of a reduction (Reduction~A, Reduction~B, or a certified
 rotation trial) is the closed neighborhood in the current graph $G$ of all
 original vertices belonging to its shore, cycle $C$, contracted preimage $X$,
-exhibited components $K$, and witnessing walks $W$ (a smaller model $X'$ in
-Reduction~B is stored as data and does not enter the footprint).
+exhibited component vertex sets $K$, and witnessing walks $W$ (a smaller
+model $X'$ in Reduction~B is stored as data and does not enter the
+footprint).
 
 \begin{lemma}[Simultaneous safety and potential decrease]\label{lem:sim-safety}
 Applying any collection of reductions (Reductions~A, B, and certified
@@ -758,22 +864,31 @@ to exhibited components) remain completely intact.
 
 Suppose applying one certified rotation trial to an $r$-graph $G_{j-1}$
 yielded a graph $G_j$ containing an odd set $S$ with cut $F_{\mathrm{cut}}=\bd_{G_j} S$
-of size at most $r-2$. Delete $F_{\mathrm{cut}}$. By following any failed
-step along the recursive walk tree from $D=\varnothing$, every pair of
-distinct ring images $u,v\in C'$ is either connected in $G_j-F_{\mathrm{cut}}$
-or has one endpoint lying in an exhibited even component of
-$G_j-F_{\mathrm{cut}}$ (by the further-deletion invariance in option~(i)).
-Consequently, at most one connected component of $G_j-F_{\mathrm{cut}}$ that
-intersects $C'$ can have odd order. Move every \emph{even} connected
-component of $G_j-F_{\mathrm{cut}}$ intersecting $C'$ to the same side of the
-cut as that unique odd ring-component (or move all of them to either side if
-all ring-components are even). Moving whole components of
-$G_j-F_{\mathrm{cut}}$ never adds cut edges and moving even components
-preserves the parity of $|S|$, yielding an odd cut $S'$ of size at most
-$r-2$ in $G_j$ with all of $C'$ on one side. Expanding any contracted vertex
-$v_X$ in $S'$ preserves parity and leaves every modified cycle edge internal
-to one side of the cut, giving a deficient odd cut in $G_{j-1}$, a
-contradiction.
+of size at most $r-2$. Delete $F_{\mathrm{cut}}$. For any two distinct ring
+images $u,v\in C'$, trace the recursive certificate from $D=\varnothing$:
+whenever option~(ii) is used at $D\subseteq F_{\mathrm{cut}}$, if some step
+occurrence $f$ on the walk $W$ lies in $F_{\mathrm{cut}}$, descend to child
+$D\cup\{f\}\subseteq F_{\mathrm{cut}}$ (necessarily $f\notin D$ since $W$
+uses only edges of $G_j-D$, so $|D|$ increases by $1$); otherwise $W$ stays
+intact in $G_j-F_{\mathrm{cut}}$ and connects $u$ and $v$. If the trace
+reaches option~(i) at $D\subseteq F_{\mathrm{cut}}$ for an endpoint
+$w\in\{u,v\}$ with $K=V(\mathrm{comp}_{G_j-D}(w))$ and residual subgraph
+$J=(G_j-D)[K]$, then every edge of $G_j$ exiting $K$ already belongs to
+$D\subseteq F_{\mathrm{cut}}$, and the remaining cut failures inside $K$ form
+$D'=(F_{\mathrm{cut}}\setminus D)\cap E(J)$ of size
+$|D'|\le |F_{\mathrm{cut}}|-|D|\le (r-2)-|D|$. Hence the connected component
+of $w$ in $G_j-F_{\mathrm{cut}}$ coincides with its connected component in
+$J-D'$, which has even order by option~(i). Consequently, at most one
+connected component of $G_j-F_{\mathrm{cut}}$ that intersects $C'$ can have
+odd order. Move every \emph{even} connected component of
+$G_j-F_{\mathrm{cut}}$ intersecting $C'$ to the same side of the cut as that
+unique odd ring-component (or move all of them to either side if all
+ring-components are even). Moving whole components of $G_j-F_{\mathrm{cut}}$
+never adds cut edges and moving even components preserves the parity of
+$|S|$, yielding an odd cut $S'$ of size at most $r-2$ in $G_j$ with all of
+$C'$ on one side. Expanding any contracted vertex $v_X$ in $S'$ preserves
+parity and leaves every modified cycle edge internal to one side of the cut,
+giving a deficient odd cut in $G_{j-1}$, a contradiction.
 
 For the potential~\eqref{eq:potential}: Trial~1 loses at least one support
 edge of $F$ without adding vertices; Reduction~A and Trial~2 strictly
@@ -831,12 +946,13 @@ satisfies
 D \;=\; O_r\bigl(|Z_0| + mh/k\bigr).
 \end{equation}
 Every final piece $H$ has edge expansion at least $1/k$, and every cut
-$\bd_H U$ of size at most $B$ has one side of mass below $4B$, hence order
-below $4Bk$ and deficit sum below $4B$. Its cut size in the ambient graph $G$
-is therefore at most $5B\le b_0$, and since $4Bk\le P$ and deleting $Z_0$
-ensures that even the closed neighborhood of $U$ in $G$ avoids $D_0$,
-maximality of the packing and Lemma~\ref{lem:model-bound} force $|U|\le R_0$
-(for all sufficiently large $N$).
+$\bd_H U$ of size at most $B$ has one side---rename this low-mass side $U$---of
+mass below $4B$, hence order $|U|<4Bk$ and deficit sum below $4B$. Its cut
+size in the ambient graph $G$ is therefore at most $5B\le b_0$, and since
+$4Bk\le P$ and deleting $Z_0$ ensures that even the closed neighborhood of
+$U$ in $G$ avoids $D_0$, maximality of the packing and
+Lemma~\ref{lem:model-bound} force $|U|\le R_0$ (for all sufficiently large
+$N$, depending on fixed $r$).
 
 Call a vertex set \emph{clean} if it contains only unmarked vertices (so its
 cut in $H$ equals its cut in $G$). Call an even support cycle $C$ in $H$
@@ -873,38 +989,45 @@ expanding to a clean set of order at most $R_0$ in $H$ (expanding a set
 replaces any contracted vertex $v_X$ by its preimage $X$, preserving parity).
 
 Apply successive full unit rotations $q=1,2,\dots,s$, checking at each stage
-all nontrivial clean odd sets of order at most $R_0$ in $H$. At stage $q=0$,
+all nontrivial clean odd sets of order at most $R_0$ in $H$ and stopping at
+the \emph{first} stage $q$ at which an event occurs, always checking for
+deficiency before testing for a simultaneous tight stop. At stage $q=0$,
 every such set has cut size at least $r+2$ (a tight one would already give
 Reduction~A inside $H$). Crucially, we distinguish intermediate stages
 $1\le q<s$ from the final stage $q=s$:
 \begin{itemize}
-\item \emph{Case 1 (Intermediate tight stop at $1\le q<s$).} If for some
-$1\le q<s$ all clean odd sets of order at most $R_0$ remain at cut size at
-least $r$, and some nontrivial clean odd set $X$ of order at most $R_0$
-becomes tight ($|\bd_{w_q} X|=r$), stop and output Trial~2 at $q$ full units
-with no interval and contraction $X$. Every nonempty proper odd subset of $X$
-is clean and of order at most $R_0$, so Lemma~\ref{lem:fc-port}(b) verifies
-all port matchings of $X$ in the support of $w_q$ (which equals the original
+\item \emph{Case 1 (First event is an intermediate tight stop at $1\le q<s$).}
+At the first stage $q\in\{1,\dots,s-1\}$ where an event occurs, every clean
+odd set of order at most $R_0$ still has cut size at least $r$, and some
+nontrivial clean odd set $X$ of order at most $R_0$ becomes tight
+($|\bd_{w_q} X|=r$). Stop and output Trial~2 at $q$ full units with no
+interval and contraction $X$. Every nonempty proper odd subset of $X$ is
+clean and of order at most $R_0$, so Lemma~\ref{lem:fc-port}(b) verifies all
+port matchings of $X$ in the support of $w_q$ (which equals the original
 support of $G$ because $q<s$). Since $X$ has no large witness,
 $|\bd_G X|\le B\le b_0$.
-\item \emph{Case 2 (Clean passage through $q=s$).} If no failure or
+\item \emph{Case 2 (Clean passage through $q=s$).} No deficiency or
 intermediate tight stop occurs for $1\le q<s$, and at stage $q=s$ every clean
-odd set of order at most $R_0$ still has cut size at least $r$, immediately
+odd set of order at most $R_0$ still has cut size at least $r$. Immediately
 output \textbf{Trial~1} ($s$ full units, no contraction) without stopping for
 tight sets at $q=s$.
-\item \emph{Case 3 (First clean odd failure at stage $q+1$, $0\le q<s$).}
-Let $w_0=w_q$ be the multiplicities just before the failing unit rotation.
-Since $q<s$, every edge of $F$ still has multiplicity at least $s-q\ge 1$ in
-$w_0$, so $\supp(w_0)=\supp(G)$. Moreover, by Cases~1--2, every nontrivial
-clean odd set of order at most $R_0$ has $w_0$-cut at least $r+2$. Choose an
-inclusion-minimal clean odd set $Y$ of order at most $R_0$ that becomes
-deficient after the $(q+1)$-st full unit. Since $Y$ cannot be a singleton and
-all degrees in $Y$ equal $r$ after the full unit, Lemma~\ref{lem:fc-port}(a)
-shows that $Y$ is factor-critical in the modified support and hence in
+\item \emph{Case 3 (First event is a clean odd failure at stage $q_0+1$,
+$0\le q_0<s$).} At the first event stage $q_0+1\in\{1,\dots,s\}$, some
+nontrivial clean odd set of order at most $R_0$ becomes deficient (taking
+precedence over any simultaneous tight set at stage $q_0+1$). Let
+$w_0=w_{q_0}$ be the multiplicities just before the failing unit rotation.
+Since $q_0<s$, every edge of $F$ still has multiplicity at least
+$s-q_0\ge 1$ in $w_0$, so $\supp(w_0)=\supp(G)$. Moreover, because no earlier
+stage triggered Case~1 or Case~3, every nontrivial clean odd set of order at
+most $R_0$ has $w_0$-cut at least $r+2$. Choose an inclusion-minimal clean
+odd set $Y$ of order at most $R_0$ that becomes deficient after the
+$(q_0+1)$-st full unit. Since $Y$ cannot be a singleton and all degrees in
+$Y$ equal $r$ after the full unit, Lemma~\ref{lem:fc-port}(a) shows that $Y$
+is factor-critical in the modified support and hence in
 $\supp(w_0)=\supp(G)$.
 \end{itemize}
 
-In Case~3, write $|\bd_{w_0} Y| = r+2j$ with $j\ge 1$. The $(q+1)$-st full
+In Case~3, write $|\bd_{w_0} Y| = r+2j$ with $j\ge 1$. The $(q_0+1)$-st full
 unit decreases $|\bd Y|$ by at least $2j+2$. Traverse $C$ cyclically,
 grouping consecutive crossings of $\bd Y$ into excursions leaving $Y$ and
 returning to $Y$. Assign each $F$-crossing value $+1$ and each $T$-crossing
@@ -925,12 +1048,15 @@ contains a deficient odd set whose expansion $Y$ is clean of order at most
 $R_0$, pick an inclusion-minimal such quotient set. Its expansion $Y$ either
 contains $X$ or is disjoint from $X$. By Lemma~\ref{lem:fc-port}(a), the
 quotient set is factor-critical (and is not just $\{v_X\}$, which has degree
-$r$); inductively, since $X$ is factor-critical in $\supp(G)$, any matching
-of the quotient missing an exterior vertex uses one port at $v_X$ (completed
+$r$). If $X\cap Y=\varnothing$, then $v_X$ does not lie in the quotient set,
+so the quotient set equals $Y$ itself and its internal matchings already sit
+directly in $\supp(G[Y])$. If $X\subseteq Y$, then $v_X$ lies in the quotient
+set; inductively, since $X$ is factor-critical in $\supp(G)$, any matching of
+the quotient set missing an exterior vertex uses one port at $v_X$ (completed
 inside $X$), and any matching missing $v_X$ is completed inside $X$ with any
-prescribed hole. Hence $Y$ is factor-critical in $\supp(G)$. Since $q<s$,
-$|\bd_{w_0} Y|=r+2j$ ($j\ge 1$), and rotating $I$ atop $w_0$ reduced the cut
-of $Y$ by at least $2j+2$:
+prescribed hole. In both cases $Y$ is factor-critical in $\supp(G)$. Since
+$q_0<s$, $|\bd_{w_0} Y|=r+2j$ ($j\ge 1$), and rotating $I$ atop $w_0$ reduced
+the cut of $Y$ by at least $2j+2$:
 \begin{itemize}
 \item If $X\subseteq Y$, both endpoints of $I$ lie in $Y$, so the linear list
 of excursions of $I$ outside $Y$ has half-sums in $\{-1,0,1\}$ totaling at
@@ -969,47 +1095,60 @@ modified piece $H'$ after the selected trial, and any two ring images
 $u,v\in C'$. If $u$ and $v$ lie in different components of $H'-D$, let $U'$
 be the component of $u$ in $H'-D$ and lift its cut to $H$. Its cut under the
 trial is at most $r-2<r$, so one side of the expansion of $U'$ in $H$ has
-order at most $R_0$. Pick whichever of $u,v$ lies on that small side and let
-$K$ be its connected component in $H'-D$. The expansion $\widetilde K$ of $K$
-in $H$ has order at most $R_0$, contains a vertex of $C$, and is connected in
-$\supp(G)$ (since $K$ is connected in $H'$ and any contracted vertex $v_X$
-expands to a connected set $X$ meeting $C$). Because $C$ is far (distance
-$>2R_0+4$ from all marks), every vertex of $\widetilde K$ lies at distance at
-most $R_0$ from $C$ and is therefore unmarked; hence $\widetilde K$ is clean
-and has no omitted edges in $H$, so $K$ is an actual connected component of
-the ambient modified graph $G'-D$. By construction of the trial, $K$ cannot
-be odd (its cut in $G'$ is at most $r-2$), so $|K|$ is even. The same
-argument applies to every subset of $K$ separated by a further deletion
-within budget $r-2$, establishing certificate option~(i).
+order at most $R_0$. Pick whichever endpoint $w\in\{u,v\}$ lies on that small
+side, let $K=V(\mathrm{comp}_{H'-D}(w))$, and let $J=(H'-D)[K]$ be the
+residual subgraph on $K$. The expansion $\widetilde K$ of $K$ in $H$ has
+order at most $R_0$, contains a vertex of $C$, and is connected in $\supp(G)$
+(since $K$ is connected in $H'$ and any contracted vertex $v_X$ expands to a
+connected set $X$ meeting $C$). Because $C$ is far (distance $>2R_0+4$ from
+all marks), every vertex of $\widetilde K$ lies at distance at most $R_0$
+from $C$ and is therefore unmarked; hence $\widetilde K$ is clean and has no
+omitted edges in $H$, so $K=V(\mathrm{comp}_{G'-D}(w))$ and
+$J=(G'-D)[K]$ is the exact residual subgraph in $G'-D$. By construction of
+the trial, $K$ cannot be odd (its cut in $G'$ is at most $r-2$), so $|K|$ is
+even. Moreover, for any further deletion $D'\subseteq E(J)$ with
+$|D'|\le (r-2)-|D|$, every edge of $G'$ exiting $K$ already lies in $D$, so
+the connected component $K'$ of $w$ in $J-D'$ is the connected component of
+$w$ in $G'-(D\cup D')$; its cut in $G'$ has size at most
+$|D|+|D'|\le r-2$ and its expansion $\widetilde{K'}\subseteq\widetilde K$ is
+clean of order at most $R_0$, forcing $|K'|$ to be even. This establishes
+certificate option~(i) for the residual subgraph $J=(G'-D)[K]$.
 
 If instead $u$ and $v$ remain connected in $H'-D$, any partition of $H'-D$
 lifts to $H$ with cut loss at most $rl + r$ (from the rotation and $D$), and
-each side's modified size lower-bounds its expanded size. Hence any ball in
+each side's expanded size is at least its modified size. Hence any ball in
 $H'-D$ of size between $2k(rl+r)$ and $|V(H')|/2$ has at least $1/(2k)$ times
 its size many boundary edges, growing by a factor at least $1+1/(2kr)$ per
-step until passing $|V(H')|/2$. Before that threshold, any unexhausted ball
-grows by at least one vertex per step. Thus two balls from $u$ and $v$ meet
-within $W_{\max}=100(r+1)^2 k(L+h+2)$ steps, giving option~(ii). Applying
-this recursively up to depth $r-2$ builds a complete certificate inside $H$,
-whose footprint avoids $D_0$.
+step until passing $|V(H')|/2$. Because $u$ and $v$ lie in the same connected
+component of $H'-D$, if a BFS ball from $u$ exhausts its connected component
+before reaching the threshold $2k(rl+r)$ (or $|V(H')|/2$), it already
+contains $v$; otherwise it grows by at least one vertex per step below
+$2k(rl+r)$. Thus two balls from $u$ and $v$ meet within
+$W_{\max}=100(r+1)^2 k(L+h+2)$ steps, giving option~(ii). Applying this
+recursively up to depth $r-2$ builds a complete certificate inside $H$, whose
+footprint avoids $D_0$.
 \end{proof}
 
 \begin{remark}[Why tight stops must be restricted to $1\le q<s$]\label{rem:q-equals-s}
-Allowing a tight-set stop at $q=s$ breaks Lemma~\ref{lem:repair}. Consider
-$r=4,s=1$ with a clean $4$-vertex set $X_2=\{c_1,c_2,c_3,c_4\}$ on an even
-cycle $C$ having internal multiplicities $w(c_1c_2)=w(c_3c_4)=1$ (both
-$T$-edges) and $w(c_1c_3)=w(c_2c_4)=2$, and boundary consisting solely of
-four $F$-edges of multiplicity $1$ (Figure~\ref{fig:obstructions}, left).
-After $q=s=1$ full unit rotation, all four boundary $F$-edges vanish and
-$|\bd_{w_1} X_2|=0$. Then for \emph{any} unmarked vertex $u\notin X_2$
-anywhere in $H$ (even adjacent to a mark, arbitrarily far from $C$), the set
-$X=\{u\}\cup X_2$ is a disconnected nontrivial clean odd set whose cut drops
-from $8$ to $4$. Contracting $X$ would couple $v_X$ directly to a mark,
-invalidating the cleanliness of small components. Outputting Trial~1 directly
-at $q=s$ whenever no small clean odd deficiency occurs avoids contracting $X$
-altogether; meanwhile, a minimal \emph{deficient} odd set at $q+1=s$ can
-never be disconnected, because an odd component of cut at least $r$ plus a
-nonnegative second component has cut at least $r>r-2$.
+Allowing an arbitrary tight-set contraction at $q=s$ breaks the local-repair
+strategy of Lemma~\ref{lem:repair} (though not its existential conclusion,
+which still permits Trial~1). Consider $r=4,s=1$ with a clean $4$-vertex set
+$X_2=\{c_1,c_2,c_3,c_4\}$ on an even cycle $C$ having internal multiplicities
+$w(c_1c_2)=w(c_3c_4)=1$ (both $T$-edges) and $w(c_1c_3)=w(c_2c_4)=2$, and
+boundary consisting solely of four $F$-edges of multiplicity $1$
+(Figure~\ref{fig:obstructions}, left). After $q=s=1$ full unit rotation, all
+four boundary $F$-edges vanish and $|\bd_{w_1} X_2|=0$. Then for \emph{any}
+unmarked vertex $u\notin X_2$ anywhere in $H$, the set $X=\{u\}\cup X_2$ is a
+disconnected nontrivial clean odd set whose cut drops to $4$ (from
+$4+4=8$ when $u$ has no edge to $X_2$, or from $4+4-2=6$ when $u$ shares one
+$F$-edge with $X_2$). In a large final piece $H$, such a non-neighbor $u$ can
+lie arbitrarily far from $C$ and even be adjacent to a mark; contracting $X$
+would then couple $v_X$ directly to that mark, invalidating the cleanliness
+of small components. Outputting Trial~1 directly at $q=s$ whenever no small
+clean odd deficiency occurs avoids contracting $X$ altogether; meanwhile, a
+minimal \emph{deficient} odd set at $q_0+1=s$ can never be disconnected,
+because an odd component of cut at least $r$ plus a nonnegative second
+component has cut at least $r>r-2$.
 \end{remark}
 
 \begin{figure}[t]
@@ -1071,10 +1210,12 @@ nonnegative second component has cut at least $r>r-2$.
 \node[font=\tiny,sea,anchor=west,align=left] at (3.55,1.1) {pair 1: $(4,5)$\\[3pt]pair 2: $(6,7)$};
 \end{scope}
 \end{tikzpicture}
-\caption{Two edge cases addressed by our proofs. (a)~In Lemma~\ref{lem:repair}
-for $r=4,s=1$, rotating $F$ completely drops $|\bd_{w_1}X_2|$ to $0$, turning
-$\{u\}\cup X_2$ into a disconnected tight odd set for any distant clean
-vertex $u$; taking Trial~1 directly at $q=s$ avoids contracting it. (b)~In
+\caption{Two edge cases addressed by our proofs. (a)~In the local-repair
+strategy of Lemma~\ref{lem:repair} for $r=4,s=1$, rotating $F$ completely
+drops $|\bd_{w_1}X_2|$ to $0$, turning $\{u\}\cup X_2$ into a disconnected
+tight odd set for any unmarked vertex $u\notin X_2$ (which in a large piece
+may lie arbitrarily far from $C$ and touch a mark); taking Trial~1 directly
+at $q=s$ avoids contracting it. (b)~In
 Corollary~\ref{cor:blocker}, routing pair $(4,5)$ along $0{\to}1{\to}4$ and
 $0{\to}3{\to}5$ is reroutably maximal, yet deleting only $H_0=\{03,14\}$
 leaves the second pair routable via $0{\to}1{\to}6$ and $0{\to}2{\to}7$.}
@@ -1205,30 +1346,37 @@ $p(t)=O_r(D)$, and consequently $p(L)=O_r(h^a D)$.
 \begin{proof}
 Take an optimal family for $p(t)$ and replace each cycle, within its own
 vertex set, by a shortest even cycle supported on that vertex set; it remains
-an optimal disjoint family, and each reduced ring $C$ has at most one chord.
-Indeed, a chord joining opposite parities on $C$ gives a shorter even cycle;
-two chords sharing an endpoint $v$ have other endpoints of the same parity as
-$v$ (hence at distance at least $2$ from $v$ along $C$), so the arc of $C$
-between them avoiding $v$ has even length at most $|C|-4$ and forms with the
-two chords an even cycle of length at most $|C|-2$; two disjoint interlacing chords
-yield two even cycles whose shorter arc uses at most $|C|/2$ edges; and two
-disjoint non-interlacing chords simultaneously shorten the two disjoint arcs
-joining their endpoints while preserving parity.
+an optimal disjoint family. We claim that every reduced ring $C$ of length
+$\ell=|C|\ge 6$ has at most one chord. Indeed, a chord joining opposite
+parities on $C$ gives a shorter even cycle; two chords sharing an endpoint
+$v$ have other endpoints of the same parity as $v$ (hence at distance at
+least $2$ from $v$ along $C$), so the arc of $C$ between them avoiding $v$
+has even length at most $\ell-4$ and forms with the two chords an even cycle
+of length at most $\ell-2<\ell$; two disjoint interlacing chords (each
+joining same-parity vertices) partition $C$ into four arcs whose opposite
+pairs have matching parities and therefore yield two even cycles of total
+length $\ell+4$, the shorter of which has length at most $\ell/2+2<\ell$
+precisely because $\ell\ge 6$ (the $4$-cycle in $K_4$ with both diagonals is
+the unique exception); and two disjoint non-interlacing chords simultaneously
+shorten the two disjoint arcs joining their endpoints while preserving
+parity, yielding an even cycle of length at most $\ell-2<\ell$.
 
 At most $O_r(D)$ cycles in the family lie within distance $2R_0+4$ of marks.
-Every remaining far cycle has length at least $f_0$ by Lemma~\ref{lem:repair}
-(since a large witness requires at least $f_0$ ring crossings). Assuming
-$p(t)$ exceeds a suitable constant multiple of $D$,
-Lemma~\ref{lem:laminar-regions} yields at least $p(t)/(8(2r+1))$ pairwise
-disjoint clean sets $Z_i\cup V(C_i)$ with $b_i=|T_i|\ge (f_0-2r)/2$, where
-$T_i=Z_i\cap V(C_i)$ and $W_i=Z_i\setminus V(C_i)$. We bound how many such
-regions can fail to contain an even cycle of length at most $3t/4$.
+Every remaining far cycle has length $\ell\ge f_0\ge 6$ by
+Lemma~\ref{lem:repair} (since a large witness requires at least $f_0$ ring
+crossings), and hence has at most one chord. Assuming $p(t)$ exceeds a
+suitable constant multiple of $D$, Lemma~\ref{lem:laminar-regions} yields at
+least $p(t)/(8(2r+1))$ pairwise disjoint clean sets $Z_i\cup V(C_i)$ with
+$b_i=|T_i|\ge (f_0-2r)/2$, where $T_i=Z_i\cap V(C_i)$ and
+$W_i=Z_i\setminus V(C_i)$. We bound how many such regions can fail to contain
+an even cycle of length at most $3t/4$.
 
 Fix one clean region and write $C=C_i$, $T=T_i$, $b=|T|$, $W=W_i$, $w=|W|$.
 Every vertex of $T$ has support degree at least $3$, hence at least one
-support edge off $C$; since $C$ has at most one chord and $Z_i$ has at most
-$2r$ exterior boundary copies, at least $b-2-2r$ vertices of $T$ have an edge
-into $W$. The support deficit of $G[W]$ is at most $rb+2r$.
+support edge off $C$; since the far cycle $C$ has length at least $f_0\ge 6$
+and therefore at most one chord, and $Z_i$ has at most $2r$ exterior boundary
+copies, at least $b-2-2r$ vertices of $T$ have an edge into $W$. The support
+deficit of $G[W]$ is at most $rb+2r$.
 
 \emph{Case 1: $w\le C_0 b$.} Consider any connected component $U$ of $W$
 having no exterior edge leaving $Z_i$ and having $u_U\le 2$ distinct
@@ -1300,9 +1448,10 @@ remain. Using~\eqref{eq:marks-bound} and Lemma~\ref{lem:cycle-bound},
 m \;\le\; |Z_0| + O_r\bigl(h^{a+1} D\bigr)
 \;\le\; O_r\bigl(h^{a+1}|Z_0|\bigr) + O_r\bigl(m h^{a+2}/k\bigr).
 \]
-Since $k=h^{a+5}$, for all sufficiently large $N$ the final term is absorbed
-into $m/2$ (finitely many small initial orders $N$ are handled directly by
-Section~\ref{sec:edmonds}). Because $|Z_0|\le (r+1)|D_0|$ and at most two
+Since $k=h^{a+5}$, for all sufficiently large $N$ (depending on the fixed
+integer $r$) the final term is absorbed into $m/2$; the finitely many small
+initial orders $N$ for fixed $r$ are handled directly by
+Section~\ref{sec:edmonds}. Because $|Z_0|\le (r+1)|D_0|$ and at most two
 vertices are protected, the packed footprints cover $\Omega_r(m/h^{a+1})$
 vertices of every large component. Since each footprint has size
 $\polylog N$, each round decreases the potential~\eqref{eq:potential} by an
@@ -1316,41 +1465,60 @@ candidate rotation trials $(C,F,q,I,X)$ explicitly: cycles $C$ of length at
 most $L=Ah$ are enumerated by starting vertex and a word of length at most
 $L$ over the $r$ incident ports (polynomial for fixed $r$); shores $X$ of
 boundary at most $b_0$ are enumerated by deleting at most $b_0$ edges;
-degree and local port-matching checks run in $\NC$. For a fixed candidate
-trial and forbidden footprint set $B$, we compute exact prefix counts of
-complete $(r-2)$-failure safety certificates in $\NC$ as follows. There are
-$O(N^{r-2})$ failure lists $D$ of length at most $r-2$ (polynomial for fixed
-$r$). Each certificate encodes, for each of the $\binom{|C'|}{2}\le L^2$
-pairs $\{u,v\}\subseteq C'$, a bounded-depth tree of height $r-2$: at each
-node $(D,u,v)$, one option bit selects either an exhibited small even
-component $K$ (which has a unique canonical encoding once the endpoint is
-chosen, verified in $\NC$ for size $\le P$, footprint avoidance of $B$, and
-further-deletion evenness) or a walk $W$ of length at most $W_{\max}$ padded
-to fixed width, with a child certificate slot for each step $f$ of $W$.
-Using bottom-up dynamic programming over the $r-1$ recursion levels (from
-depth $r-2$ up to $0$), at depth $d_0$ a time-indexed bounded-length walk
-recurrence weights each transition along edge $f$ by the number of valid
-depth-$(d_0+1)$ certificates in its child slot for $D\cup\{f\}$ avoiding $B$
-(or by $1$ at depth $r-2$). Fixed prefix bits simply restrict the permitted
-option bits, walk lengths, port choices, and child slots; unused slots have
-unique zero padding. Multiplying counts across the $\binom{|C'|}{2}$ pairs
-and summing over outer trials gives exact prefix counts. The total padded
-description length is $p=O_r(L^2 W_{\max}^{r-1})=\polylog N$, counts have at
-most $p=\polylog N$ bits, and all DP tables have size $N^{O_r(1)}$, giving
-logspace-uniform $\NC$. Applying Lemma~\ref{lem:implicit-pack}, updating
-explicit copy pointers (Section~\ref{sec:rgraph-cert}), and lifting in
-reverse round order proves the basic perfect-matching and prescribed-edge
-claims of Theorem~\ref{thm:rgraph}.
+degree and local port-matching checks run in $\NC$. Each description begins
+with a fixed-width outer identifier encoding the reduction type (Reduction~A,
+Reduction~B, or a candidate rotation trial $(C,F,q,I,X)$), padded to a
+common binary length $p$. For a fixed candidate trial and forbidden footprint
+set $B$, we compute exact prefix counts of complete $(r-2)$-failure safety
+certificates in $\NC$ as follows. There are $O(N^{r-2})$ failure lists $D$ of
+length at most $r-2$ (polynomial for fixed $r$). Each certificate encodes,
+for each of the $\binom{|C'|}{2}\le L^2$ pairs $\{u,v\}\subseteq C'$, a
+bounded-depth tree of height $r-2$: at each node $(D,u,v)$, one option bit
+selects between option~(i) and option~(ii). Under option~(i), a separate
+endpoint-selector bit picks $w\in\{u,v\}$, uniquely determining the
+connected-component vertex set $K=V(\mathrm{comp}_{G'-D}(w))$ and actual
+residual subgraph $J=(G'-D)[K]$ (keeping all edges of $D$ deleted); we verify
+in $\NC$ that $|K|\le P$, $|K|$ is even, its footprint avoids $B$, and for
+every $D'\subseteq E(J)$ of size at most $(r-2)-|D|$ the connected component
+of $w$ in $J-D'$ has even order (and zero-pad the unused walk and child
+slots). Under option~(ii), the node encodes a walk $W$ of length at most
+$W_{\max}$ using fixed-width length bits and constant-width
+$\lceil\log_2 r\rceil$-bit incident port indices padded to fixed width,
+followed by a child certificate slot for each step $f$ of $W$ (with unused
+slots uniquely zero-padded). Using bottom-up dynamic programming over the
+$r-1$ recursion levels (from depth $r-2$ up to $0$), at depth $d_0$ a
+time-indexed bounded-length walk recurrence weights each transition along
+edge $f$ (in $G'-D$) by the number of valid depth-$(d_0+1)$ certificates in
+its child slot for $D\cup\{f\}$ avoiding $B$ (or by $1$ at depth $r-2$).
+Fixed prefix bits simply restrict the permitted outer identifiers, option and
+endpoint-selector bits, walk lengths, port choices, and child slots.
+Multiplying counts across the $\binom{|C'|}{2}$ pairs and summing over outer
+trials gives exact prefix counts. The total padded description length is
+$p=O_r(L^2 W_{\max}^{r-1})=\polylog N$, individual counts lie in
+$\{0,\dots,2^p\}$ and fit in $p+1=\polylog N$ bits, all DP tables have size
+$N^{O_r(1)}$, and Lemma~\ref{lem:implicit-pack} compares candidate scores
+exactly via its $O(|I|(p+1)+\log(N+b))$-bit common-denominator product
+representation, giving logspace-uniform $\NC$. Applying
+Lemma~\ref{lem:implicit-pack}, updating explicit copy pointers
+(Section~\ref{sec:rgraph-cert}), and lifting in reverse round order proves
+the basic perfect-matching and prescribed-edge claims of
+Theorem~\ref{thm:rgraph}.
 
 \subhead{Simultaneous single-edge crossing of all tight odd cuts}
 Finally, to meet every tight odd cut in exactly one edge (while still
-including a prescribed edge $e=uv$, or avoiding $e$ by requiring another edge
-at $u$), work per connected component and root at $u$. Enumerate all tight
-odd cuts of size $r$ by deleting every $r$-subset of edges (polynomial for
-fixed $r$) and orient each nontrivial tight odd shore away from $u$. Form
-the crossing graph on these oriented shores and select a maximal laminar
-subfamily $\mathcal L$ in deterministic $\NC$ via Lemma~\ref{lem:mis},
-adjoining $\{u\}$ and $V$ (and all singletons).
+including a prescribed edge $e=uv$, or avoiding $e$ by requiring a different
+edge label incident to $u$), work per connected component. In the component
+containing the required edge $e=uv$, root at $u$; in any component without a
+prescribed edge, pick an arbitrary root vertex $u$ and an arbitrary edge
+label $e=uv$ incident to $u$ (valid by Lemma~\ref{lem:prescribed}). Enumerate
+all tight odd cuts of size $r$ in the component by deleting every $r$-subset
+of edges (polynomial for fixed $r$) and orient each nontrivial tight odd
+shore away from $u$. Form the (simple loopless) crossing graph on these
+oriented shores and select a maximal laminar subfamily $\mathcal L$ in
+deterministic $\NC$ via Lemma~\ref{lem:mis}, adjoining $\{u\}$ and all
+singletons $\{v\}$ ($v\in V$). (Note that $V$ itself has even order and empty
+cut $\bd V=\varnothing$, so $V$ is excluded from the tight odd cut equations
+and adjoined only as the root of the containment tree below.)
 
 We claim that every omitted tight odd cut's single-edge equation follows
 linearly from those in $\mathcal L$. For two crossing tight odd shores
@@ -1373,44 +1541,59 @@ Induction on the number of members of $\mathcal L$ crossed by $S$ (with
 maximality at zero crossings) proves that every tight odd cut is met once by
 any matching meeting every member of $\mathcal L$ once.
 
-Form the containment tree on $\mathcal L\cup\{\{v\}:v\in V\}\cup\{V\}$. For
-every internal node $X$, construct its quotient graph $Q_X$ by contracting
-each child of $X$ to a single vertex and, if $X\ne V$, contracting
-$V\setminus X$ to one exterior vertex (omitting loops and retaining original
-edge labels). Because every contracted part is an odd tight shore (including
-$V\setminus X$, since $|V|$ is even), every odd cut in $Q_X$ expands to an
-odd cut in $G$, so each $Q_X$ is a loopless $r$-graph. In parallel across all
-internal nodes, invoke the basic algorithm above to compute a perfect
-matching of the root quotient $Q_V$ containing $e=uv$ (which survives in
-$Q_V$ because $\{u\}$ is a child of $V$), and for every proper internal node
-$X$ compute $r$ perfect matchings of $Q_X$, one requiring each of the $r$
-possible incoming edge labels at its exterior vertex. Each quotient matching
-designates a unique exit edge at each child, defining a transition map on a
-state space of constant size $r$ from parent to child. Composing these maps
-down the tree (even of linear height) takes $O(\log N)$ parallel steps by
-pointer doubling, and uniting the edges selected between children at all
-nodes yields a perfect matching containing $e$ and crossing every tight odd
-cut exactly once. This proves Theorem~\ref{thm:rgraph}, and replacing each
-edge $e$ by $rx_e$ copies proves Corollary~\ref{cor:round}.
+Form the containment tree on $\mathcal L\cup\{V\}$ (which already includes
+all singletons $\{v\}$, $v\in V$). For every internal node $X$, construct its
+quotient graph $Q_X$ by contracting each child of $X$ to a single vertex and,
+if $X\ne V$, contracting $V\setminus X$ to one exterior vertex (omitting
+loops and retaining original edge labels). Because every contracted part is
+an odd tight shore (including $V\setminus X$, since $|V|$ is even), every odd
+cut in $Q_X$ expands to an odd cut in $G$, so each $Q_X$ is a loopless
+$r$-graph. In parallel across all internal nodes, invoke the basic algorithm
+above to compute a perfect matching of the root quotient $Q_V$ containing
+$e=uv$ (which survives in $Q_V$ because $\{u\}$ is a child of $V$), and for
+every proper internal node $X$ compute $r$ perfect matchings of $Q_X$, one
+requiring each of the $r$ possible incoming edge labels at its exterior
+vertex. Each quotient matching designates a unique exit edge at each child,
+defining a transition map on a state space of constant size $r$ from parent
+to child. Composing these maps down the tree (even of linear height) takes
+$O(\log N)$ parallel steps by pointer doubling, and uniting the edges
+selected between children at all nodes yields a perfect matching containing
+$e$ and crossing every tight odd cut exactly once. This proves
+Theorem~\ref{thm:rgraph}.
+
+To deduce Corollary~\ref{cor:round}, replace each original edge $e$ with
+$x_e>0$ by $rx_e$ parallel labelled copies to obtain an $r$-graph and apply
+Theorem~\ref{thm:rgraph}. To require an edge $e$ with $x_e>0$, require one
+of its $rx_e$ copies. To forbid an original edge $e=uv$ with $x_e<1$ (which
+requires avoiding \emph{all} $rx_e$ of its copies), note that since
+$\sum_{f\in\bd u} x_f = 1$ and $x_e < 1$, there exists a \emph{different
+original edge} $e'\in\bd u$ with $x_{e'}>0$; requiring one copy of $e'$
+forces the matching to cover $u$ with $e'$ and therefore avoids every copy of
+$e$.
 \end{proof}
 
 \section{Paired Routing, Wronskian Rank Tests, and Self-Contained Flow Search}\label{sec:paired-setup}
 
 We now turn to Theorem~\ref{thm:paired} and Corollaries~\ref{cor:blocker}
-and~\ref{cor:parity}. All constructions in
+and~\ref{cor:parity}. All proofs of Theorem~\ref{thm:paired},
+Corollary~\ref{cor:blocker}, and Corollary~\ref{cor:parity}(a) in
 Sections~\ref{sec:paired-setup}--\ref{sec:paired-rounds} are completely
-self-contained.
+self-contained (relying only on standard linear algebra, elementary
+flow/matching duality, and standard $\NC$ primitives); only
+Corollary~\ref{cor:parity}(b) invokes an external theorem, namely the
+simultaneous common contraction of Peng and Wu~\cite[Theorem~4]{pw-qnc}.
 
 \subsection{Unit-capacity paired networks and submodular rank}\label{sec:paired-net}
 
 Let $D=(V,A)$ be a finite directed graph (directed cycles permitted) with
-unit-capacity labelled arcs, a source $s\in V$, and $M\ge 1$ pairs of private
-terminal sinks $(a_i,b_i)$ ($i=1,\dots,M$). To handle vertex-disjoint routes
-from distinct roots $R_0$, split each vertex $v$ into an arc
-$v_{\mathrm{in}}\to v_{\mathrm{out}}$, attach a common source $s$ with unit
-arcs to $\{r_{\mathrm{in}} : r\in R_0\}$, and append a private terminal arc
-to each leaf; this reduction is logspace-uniform $\NC$ and preserves all
-linkages.
+unit-capacity labelled arcs, a source $s\in V$, and $M\ge 1$ pairs of
+pairwise distinct private terminal sinks $(a_i,b_i)$ ($i=1,\dots,M$) that
+are also distinct from $s$, each having in-degree $1$ and out-degree $0$. To
+handle vertex-disjoint routes from distinct roots $R_0$, split each vertex
+$v$ into an arc $v_{\mathrm{in}}\to v_{\mathrm{out}}$, attach a common
+source $s$ with unit arcs to $\{r_{\mathrm{in}} : r\in R_0\}$, and append a
+fresh private terminal arc $v_{\mathrm{out}}\to t$ to each terminal sink;
+this reduction is logspace-uniform $\NC$ and preserves all linkages.
 
 For any terminal subset $T\subseteq\bigcup_{i=1}^M\{a_i,b_i\}$, let
 $\rho(T)$ be the maximum number of edge-disjoint paths from $s$ to distinct
@@ -1467,23 +1650,26 @@ least $a\max(0,b-t+1)$ to the invariant Wronskian. Distinct roots yield
 coprime factors, so their multiplicities add.
 \end{proof}
 
-Following~\cite{cggrt,ks}, fix an integer bound $l\ge 1$ on the number of
+Following the polynomial-method framework of Chatterjee, Ghosh, Gurjar, Raj
+and Thierauf~\cite{cggrt} (and the simplified detection criterion of Kopparty
+and Saraf~\cite{ks}), fix an integer bound $l\ge 1$ on the number of
 polynomial groups, a positive block width $D$, and parameters
 \begin{equation}\label{eq:wronskian-params}
 c=4l,\qquad B=D+c,\qquad K=lD+l^2+2.
 \end{equation}
-Choose distinct integers $\alpha_1,\dots,\alpha_l$. From group $i$, allow
-polynomials of the form $P_i(X)=(X-\alpha_i)^K f_i(X)$ with $\deg f_i < D$.
-Any collection of at most $l$ polynomials that are linearly independent
-within each group are linearly independent overall: a minimal dependence of
-size $t+1$ ($t\le l-1$) uses at least two groups, has rank $t$, and every
-group appearing contributes independent elements, giving Wronskian degree at
-most $t(K+D-1)$ and multiplicity sum at least $(t+1)(K-t+1) > t(K+D-1)$ since
+Choose consecutive small integers $\alpha_i=i$ ($1\le i\le l$). From group
+$i$, allow polynomials of the form $P_i(X)=(X-\alpha_i)^K f_i(X)$ with
+$\deg f_i < D$. Any collection of at most $l$ polynomials that are linearly
+independent within each group are linearly independent overall (by the same
+proof over any characteristic-zero field): a minimal dependence of size
+$t+1$ ($t\le l-1$) uses at least two groups, has rank $t$, and every group
+appearing contributes independent elements, giving Wronskian degree at most
+$t(K+D-1)$ and multiplicity sum at least $(t+1)(K-t+1) > t(K+D-1)$ since
 $K > tD+t^2$, a contradiction.
 
-For a bipartite graph $G=(U\cup V,E)$ with $|U|\le l$ and $|V|=v$, choose
-further distinct integers $\beta_1,\dots,\beta_v$ disjoint from
-$\{\alpha_i\}$, and define the rational linear map sending
+For a simple bipartite graph $G=(U\cup V,E)$ with $|U|\le l$ and $|V|=v$,
+choose further consecutive small integers $\beta_j=l+j$ ($1\le j\le v$)
+disjoint from $\{\alpha_i\}$, and define the rational linear map sending
 $(P_i)_{i\in U}$ (with $D$ coordinates per $i\in U$) to
 \begin{equation}\label{eq:bip-map}
 \Phi_G\bigl((P_i)_{i\in U}\bigr) \;=\;
@@ -1520,23 +1706,38 @@ supported solely on the $B|N(S)|$ rows indexed by $N(S)$, so
 $R_0(I)\le D|I\setminus S|+B|N(S)| = D\mu(I)+c|N(S)|\le D\mu(I)+vc$.
 \end{proof}
 
-\subsection{Self-contained deterministic NC bipartite 0/1 search and unit-capacity flow}\label{sec:bip-search}
+\subsection{Inline deterministic NC bipartite 0/1 search and unit-capacity flow}\label{sec:bip-search}
 
-\begin{lemma}[Self-contained deterministic $\NC$ bipartite $0/1$ matching and flow]\label{lem:bip-search}
+Deterministic $\NC$ algorithms for polynomially bounded weighted bipartite
+matching search (and hence unit-capacity flow value) were already established
+by Chatterjee et al.~\cite{cggrt} (with detection simplified in~\cite{ks}).
+We include a direct inline proof using~\eqref{eq:bip-map} so that Part~II
+uses no external subroutine and supplies explicit simple-path extraction.
+
+\begin{lemma}[Inline deterministic $\NC$ bipartite $0/1$ matching and flow]\label{lem:bip-search}
 In logspace-uniform deterministic $\NC$:
 \begin{enumerate}
 \item[(a)] Given a balanced bipartite graph on $n+n$ vertices with edge
-weights $w_{ij}\in\{0,1\}$, one can decide whether a perfect matching exists,
-compute the minimum perfect-matching weight $w^*$, and construct an explicit
+weights $w_{ij}\in\{0,1\}$ (if parallel edges occur, first collapse each
+parallel class in parallel to a single minimum-weight labelled
+representative), one can decide whether a perfect matching exists, compute
+the minimum perfect-matching weight $w^*$, and construct an explicit
 minimum-weight perfect matching.
 \item[(b)] Given a finite directed graph $D$ (possibly with directed cycles)
-with unit-capacity arcs and terminals $s,t$, one can compute a maximum
-$s$--$t$ flow, decompose it into edge-disjoint $s$--$t$ paths, and find a
-minimum $s$--$t$ cut.
+with unit-capacity labelled arcs and terminals $s,t$, one can compute the
+maximum $s$--$t$ flow value $f^*$, construct $f^*$ edge-disjoint
+\emph{simple} directed $s$--$t$ paths (forming an explicit maximum $s$--$t$
+flow with no leftover circulation; if decomposing an arbitrary supplied
+maximum flow into trails and erasing cycles, a leftover edge-disjoint
+circulation may remain), and find a minimum $s$--$t$ cut.
 \end{enumerate}
 \end{lemma}
 \begin{proof}
-For~(a), take $l=n$ and $D=4n^2c+nc+1$ in~\eqref{eq:wronskian-params}.
+For~(a), the empty $0+0$ bipartite graph ($n=0$) is trivially feasible with
+empty determinant $1$ and optimal weight $0$ (this base case is invoked when
+testing an edge of a $1+1$ graph). For $n\ge 1$ (after collapsing any
+parallel edges to a cheapest labelled representative, so the input graph is
+simple), take $l=n$ and $D=4n^2c+nc+1$ in~\eqref{eq:wronskian-params}.
 Existence follows from testing $R_0(U)=nD$ in Lemma~\ref{lem:bip-rank}. When
 feasible, multiply block $(i,j)$ of~\eqref{eq:bip-map} by $z^{w_{ij}}$,
 producing a polynomial matrix $T(z)$ over $\QQ[z]$. Let $2v_0$ be the lowest
@@ -1596,14 +1797,22 @@ loop or parallel pair) lifts to a simple even cycle in the bipartite graph.
 Enumerate all core cycles of length at most $256h'$ (where $h'$ is the
 ceiling log of two plus the expanded order) by port words and pack a maximal
 vertex-disjoint collection using Lemma~\ref{lem:mis}.
-\item If $a$ core vertices are covered and $u$ remain, the simple induced
-graph on the remaining $u$ core vertices has maximum degree $3$ and no even
-cycle of length at most $256h'$. By growing breadth-first balls until the
-boundary is at most $1/20$ of the ball order (radius $\le 64h'$, giving
-vertex-disjoint odd fundamental cycles of length $\ge 5$ and at most $u/5$
-nontree edges), the remaining core subgraph has at most $5u/4$ edges, so at
-least $u/2$ edges leave it to the $a$ covered core vertices, giving
-$u/2\le 3a$ and hence $a\ge (a+u)/7$.
+\item If $a$ core vertices are covered and $u$ remain, because step~(2)
+packed a maximal collection of \emph{all} core cycles of \emph{either}
+parity of length at most $256h'$ (including loops, parallel pairs, and
+triangles), the induced subgraph on the remaining $u$ core vertices is a
+simple graph of maximum degree $3$ containing no cycle of either parity of
+length at most $256h'$. Repeatedly grow a breadth-first ball until its
+boundary has at most $1/20$ times the ball's order many edges (while its
+boundary exceeds $1/20$ of its order, max degree $3$ forces growth by at
+least $1+1/60$ per step, so it stops at radius strictly less than $64h'$).
+Since $128h'<256h'$, each ball induces a tree with zero nontree edges;
+deleting each ball and summing tree edges ($<|B|$) and boundary edges
+($\le |B|/20$) shows that the uncovered core subgraph has at most
+$1.05u < 5u/4$ edges. Since every core vertex has degree $3$ in the full
+core multigraph, at least $3u-2(1.05u)=0.9u > u/2$ edges leave the uncovered
+core to the $a$ covered core vertices, giving $u/2 < 3a$ and hence
+$a\ge (a+u)/7$.
 \item Assign weight $1$ to exactly one edge on each lifted even cycle and
 weight $0$ to all other edges, compute the minimum-weight support via the
 exact $0/1$ test above, and prune non-optimal edges. Because the alternating
@@ -1625,24 +1834,54 @@ every incoming slot at a vertex $v$ to every outgoing slot at $v$
 (continuation edge); add $f$ incoming slots at $s$ and $f$ outgoing slots at
 $t$ with no skip edges. Perfect matchings correspond exactly to flows of
 value $f$ plus edge-disjoint directed cycles (even when $D$ has directed
-cycles). Test all $f\in\{0,\dots,|A|\}$ in parallel, extract a matching for
-the largest feasible $f$ via~(a), follow continuation chains from the $f$
-source slots by pointer doubling (ignoring closed cycles), and compute the
-vertices reachable from $s$ in the residual digraph to obtain a minimum cut.
+cycles). Test all $f\in\{0,\dots,|A|\}$ in parallel and extract a perfect
+matching for the largest feasible $f^*$ via~(a). Following the matched
+continuation edges from the $f^*$ incoming slots at $s$ by pointer doubling
+(discarding separate closed cycles not attached to $s$) produces $f^*$
+arc-disjoint directed $s$--$t$ \emph{trails}.
+
+Because a slot trail may still repeat intermediate vertices (for instance,
+$s\to u\to v\to u\to t$ uses each of its four arcs once with no separate
+closed cycle), we apply deterministic $\NC$ parallel cycle erasure to each
+trail independently:
+\begin{enumerate}
+\item Use pointer doubling (list ranking) to number the trail's vertices and
+arcs in sequence as $v_0=s, e_1, v_1, e_2, \dots, e_k, v_k=t$ (where arc
+$e_r$ goes from $v_{r-1}$ to $v_r$).
+\item For every position $i\in\{0,\dots,k\}$, compute in parallel by
+all-pairs comparison the last occurrence
+$\ell(i)=\max\{j\in\{i,\dots,k\} : v_j=v_i\}$ of vertex $v_i$ on the trail.
+\item Define the successor map $\sigma(i)=\ell(i)+1$ whenever $\ell(i)<k$
+(taking the original trail arc $e_{\ell(i)+1}$ from $v_{\ell(i)}=v_i$ to
+$v_{\ell(i)+1}$) and stopping at any position $i$ with $\ell(i)=k$ (where
+$v_i=v_k=t$).
+\item Because $\sigma(i)\ge i+1$ is strictly increasing and skips past all
+earlier occurrences of $v_i$, list ranking (pointer doubling) along $\sigma$
+from position $0$ runs in logspace-uniform $\NC$ and outputs a \emph{simple}
+directed $s$--$t$ path using a subset of the trail's original arcs.
+\end{enumerate}
+Performing this shortcutting independently in parallel across all $f^*$
+arc-disjoint trails preserves arc-disjointness and all endpoints, yielding
+$f^*$ edge-disjoint simple $s$--$t$ paths whose union is a maximum $s$--$t$
+flow $F$ of value $f^*$. Finally, computing the vertices reachable from $s$ in
+the residual digraph $D_F$ yields a minimum $s$--$t$ cut.
 \end{proof}
 
 \subsection{Simultaneous linkage slot quotient}\label{sec:slot-quotient}
 
 Given the unit-capacity paired network $D=(V,A)$ of
-Section~\ref{sec:paired-net}, convert edge capacities to vertex capacities by
-forming the line digraph whose vertices are the unit arcs of $A$, with
-transitions between consecutive arcs; source arcs become roots, and extending
-each private terminal arc by one step ensures no terminal is a root. Let
-$V_{\mathrm{line}}$ be this vertex set ($v=|V_{\mathrm{line}}|$) and
+Section~\ref{sec:paired-net}, first append one fresh private final arc after
+each terminal if any terminal arc leaves $s$ directly, and convert edge
+capacities to vertex capacities by forming the line digraph whose vertices
+are the unit arcs of $A$, with transitions between consecutive arcs; source
+arcs become roots and no terminal is a root. Let $V_{\mathrm{line}}$ be this
+vertex set ($v=|V_{\mathrm{line}}|$) and
 $R_{\mathrm{line}}\subseteq V_{\mathrm{line}}$ the roots.
 
-Build a bipartite slot graph $H_{\mathrm{slot}}$ with right side
-$V_{\mathrm{line}}$ and left side $P\cup O$, where:
+Guided by the strict-gammoid/transversal duality of Ingleton and
+Piff~\cite{ip73} (while bypassing any need to compute an exact deterministic
+gammoid representation), build a bipartite slot graph $H_{\mathrm{slot}}$
+with right side $V_{\mathrm{line}}$ and left side $P\cup O$, where:
 \begin{itemize}
 \item $P$ has one \emph{permanent} left slot $p_u$ for every nonroot
 $u\in V_{\mathrm{line}}\setminus R_{\mathrm{line}}$, adjacent to $u$ and
@@ -1651,16 +1890,21 @@ every predecessor of $u$ in the line digraph;
 $t\in\bigcup_{i=1}^M\{a_i,b_i\}$, adjacent only to $t$.
 \end{itemize}
 Even when $D$ contains directed cycles, matching $P$ together with a subset
-$T\subseteq O$ is equivalent to $T$ being linkable by vertex-disjoint
-directed paths from $R_{\mathrm{line}}$: matching $o_t$ to $t$ displaces
-$p_t$ to a predecessor, which displaces that predecessor's permanent slot,
-and so on; because each right vertex is matched at most once, chains cannot
-merge or cycle, so every chain terminates at a distinct root. Conversely,
-shifting permanent slots backward along disjoint paths from roots (truncating
-any path at its last root) matches $P\cup T$. Starting from the identity
-matching of $P$ and augmenting preserves full coverage of $P$, so for every
-$T\subseteq O$ the maximum matching size of $P\cup T$ in $H_{\mathrm{slot}}$
-is exactly $|P|+\rho(T)$.
+$T\subseteq O$ is equivalent to $T$ being linkable by vertex-disjoint simple
+directed paths from $R_{\mathrm{line}}$ in the line digraph: matching $o_t$
+to $t$ displaces $p_t$ to a predecessor, which displaces that predecessor's
+permanent slot, and so on; because each right vertex is matched at most once,
+chains cannot merge or cycle in the line digraph, so every chain terminates
+at a distinct root. Projecting these vertex-disjoint line-digraph paths to
+$D$ yields arc-disjoint trails in $D$, and applying the exact same parallel
+cycle-erasure shortcutting rule of Lemma~\ref{lem:bip-search}(b) to each
+projected trail produces arc-disjoint \emph{simple} directed paths from $s$
+to $T$ in $D$. Conversely, shifting permanent slots backward along
+arc-disjoint simple paths in $D$ (lifted to vertex-disjoint line-digraph
+paths, truncating any path at its last root) matches $P\cup T$. Starting from
+the identity matching of $P$ and augmenting preserves full coverage of $P$,
+so for every $T\subseteq O$ the maximum matching size of $P\cup T$ in
+$H_{\mathrm{slot}}$ is exactly $|P|+\rho(T)$.
 
 Apply the linear map~\eqref{eq:bip-map} once to $H_{\mathrm{slot}}$ with
 $l=|P|+|O|$, $c=4l$, and polynomial block width $D$ chosen large enough that
@@ -1696,15 +1940,20 @@ $P\cup E_I$ is matchable, so $R(I)=2D|I|=\sum_{i\in I}\dim L_i$.
 
 \subsection{Exact integer subspace-deficiency test}\label{sec:dim-test}
 
-Let $L_1,\dots,L_m$ be rational subspaces of a real vector space $W$ of
-dimension $w=\dim W$, let $l=\sum_{i=1}^m\dim L_i$, and fix a positive
-integer $q$. Define the Brascamp--Lieb subspace deficiency
+Let $L_1,\dots,L_m$ be subspaces of $W=\QQ^w$ (or of $K^w$ for a fixed
+effective subfield $K\subseteq\RR$ as in Corollary~\ref{cor:parity}(a)),
+viewed over $\RR$ via scalar extension $W_{\RR}=W\otimes_\QQ\RR=\RR^w$. Set
+$l=\sum_{i=1}^m\dim L_i$, and fix a positive integer $q$. Define the
+Brascamp--Lieb subspace deficiency
 \begin{equation}\label{eq:deficiency}
 d_q(S) \;=\; \sum_{i=1}^m \dim(L_i\cap S) - q\dim S,\qquad
-\Delta \;=\; \max_{S\le W} d_q(S),
+\Delta \;=\; \max_{S\le W_{\RR}} d_q(S),
 \end{equation}
-where $S$ ranges over all real subspaces of $W$ (including $S=\{0\}$, so
-$\Delta\ge 0$). Because $(S\cap L)+(T\cap L)\subseteq (S+T)\cap L$ while
+where $S$ ranges over all real subspaces of $W_{\RR}$ (including $S=\{0\}$,
+so $\Delta\ge 0$; applying~\eqref{eq:dim-rank} below over $\QQ$ and over
+$\RR$ to the same rational matrix shows that the maximum over $\QQ$-subspaces
+and over $\RR$-subspaces coincide). Because
+$(S\cap L)+(T\cap L)\subseteq (S+T)\cap L$ while
 $(S\cap L)\cap (T\cap L)=(S\cap T)\cap L$, each term $\dim(L_i\cap S)$ is
 supermodular on subspaces and $\dim S$ is modular. Thus the maximizers of
 $d_q$ form a lattice closed under sums and intersections; denote the unique
@@ -1715,7 +1964,7 @@ There exist subspaces $U_i\le L_i$ ($i=1,\dots,m$) of total dimension
 $\sum_{i=1}^m\dim U_i = l-\Delta$ satisfying
 \begin{equation}\label{eq:bl-cond}
 \sum_{i=1}^m \dim(U_i\cap S) \;\le\; q\dim S
-\qquad\text{for every subspace } S\le W.
+\qquad\text{for every subspace } S\le W_{\RR}.
 \end{equation}
 \end{lemma}
 \begin{proof}
@@ -1730,17 +1979,34 @@ Repeating $\Delta$ times produces the desired subspaces $U_i$ (purely for
 existence; the algorithm never computes them).
 \end{proof}
 
-\begin{lemma}[Deterministic $\NC$ integer dimension test]\label{lem:dim-test}
-Given rational bases of $L_1,\dots,L_m\le W$ and a polynomially bounded
-positive integer $q$, a logspace-uniform deterministic $\NC$ algorithm
-computes the exact integer $\Delta$ and every intersection dimension
-$\dim(L_i\cap S_*)$ ($1\le i\le m$).
+We remark that computing $\Delta$ in deterministic $\NC$ already follows from
+the full noncommutative-rank algorithm of Chatterjee et al.~\cite{cggrt}:
+taking the matrix space $\mathcal A\subseteq\mathrm{Hom}(\bigoplus_i L_i,\,W^{\oplus q})$
+spanned by the inclusions of each $L_i$ into each copy of $W$, maximum
+subspace shrinkage equals $\Delta$ (so $\mathrm{nc\text{-}rank}(\mathcal A)=l-\Delta$,
+reducible to full noncommutative rank by standard bordering; compare also
+Oki--Soma~\cite{os25} for the fractional linear matroid parity value).
+Lemma~\ref{lem:dim-test} gives a direct inline $W$-valued Wronskian proof
+keeping Part~II self-contained; our new algorithmic contribution begins in
+Sections~\ref{sec:scaling}--\ref{sec:paired-rounds}, where this test drives
+deterministic $\NC$ extraction of \emph{integral} independent pairs.
+
+\begin{lemma}[Inline deterministic $\NC$ integer dimension test]\label{lem:dim-test}
+Given rational bases of $L_1,\dots,L_m\le \QQ^w$ (or bases over an effective
+subfield $K\subseteq\RR$ satisfying the hypotheses of
+Corollary~\ref{cor:parity}(a)) and a polynomially bounded positive integer
+$q$, a logspace-uniform deterministic $\NC$ algorithm computes the exact
+integer $\Delta$ and every intersection dimension $\dim(L_i\cap S_*)$
+($1\le i\le m$).
 \end{lemma}
 \begin{proof}
-If $l=0$, then $\Delta=0$ and every intersection is $0$. Otherwise, use
-fresh Wronskian parameters from~\eqref{eq:wronskian-params} with $c=4l$,
-$D'=qwc+1$, $B'=D'+c$, $K'=lD'+l^2+2$, and distinct integers
-$\alpha_1,\dots,\alpha_m,\beta$. Consider the rational linear map sending
+First discard all zero subspaces $L_i=\{0\}$ (for which $\dim(L_i\cap S_*)=0$
+immediately and which do not affect $d_q$). Every remaining subspace has
+$\dim L_i\ge 1$, so the surviving count satisfies $m\le l$. If $l=0$, then
+$\Delta=0$ and every intersection is $0$. Otherwise, use fresh Wronskian
+parameters from~\eqref{eq:wronskian-params} with $c=4l$, $D'=qwc+1$,
+$B'=D'+c$, $K'=lD'+l^2+2$, and consecutive small integers $\alpha_i=i$
+($1\le i\le m$) and $\beta=0$. Consider the rational linear map sending
 $W$-valued polynomials $P_i(X)=(X-\alpha_i)^{K'} f_i(X)$ (where each of the
 $D'$ polynomial coefficients of $f_i$ lies in $L_i$) to the first $qB'$
 vector Taylor coefficients of $\sum_{i=1}^m P_i(X)$ at $\beta$. Denote the
@@ -1748,24 +2014,26 @@ rational rank of this map by $R$. We claim
 \begin{equation}\label{eq:dim-rank}
 D'(l-\Delta) \;\le\; R \;\le\; D'(l-\Delta) + qwc.
 \end{equation}
-For the upper bound, decompose each $L_i$ as $(L_i\cap S_*)\oplus M_i$; the
-inputs with coefficients in $L_i\cap S_*$ map into the $qB'\dim S_*$-dimensional
-space of Taylor jets valued in $S_*$, while the complementary columns have
-total count $D'(l-\sum_i\dim(L_i\cap S_*))$. Summing gives
-$R\le D'(l-\Delta)+qc\dim S_*\le D'(l-\Delta)+qwc$.
+For the upper bound, decompose each $L_i$ as $(L_i\cap S_*)\oplus M_i$ over
+$\RR$; the inputs with coefficients in $L_i\cap S_*$ map into the
+$qB'\dim S_*$-dimensional space of Taylor jets valued in $S_*$, while the
+complementary columns have total count $D'(l-\sum_i\dim(L_i\cap S_*))$.
+Summing gives $R\le D'(l-\Delta)+qc\dim S_*\le D'(l-\Delta)+qwc$.
 
-For the lower bound, restrict the domain to the trimmed subspaces $U_i\le L_i$
-of Lemma~\ref{lem:trimming}, of total dimension $D'(l-\Delta)$. Suppose a
-nonzero tuple $(P_i)$ lies in the kernel. For each $i$, let $V_i\le U_i$ be
-the span of the $W$-valued coefficients of $P_i$, express $P_i$ in a basis of
-$V_i$, and collect its $\dim V_i$ scalar coordinate polynomials; these are
-linearly independent within group $i$, and by the group-independence bound of
+For the lower bound, restrict the polynomial coefficients to the trimmed
+subspaces $U_i\le L_i$ of Lemma~\ref{lem:trimming} (whose dimensions total
+$l-\Delta$), forming a domain of $W_{\RR}$-valued polynomial tuples of total
+dimension $D'(l-\Delta)$. Suppose a nonzero tuple $(P_i)$ lies in the
+kernel. For each $i$, let $V_i\le U_i$ be the span of the $W_{\RR}$-valued
+coefficients of $P_i$, express $P_i$ in a basis of $V_i$, and collect its
+$\dim V_i$ scalar coordinate polynomials; these are linearly independent
+within group $i$, and by the group-independence bound of
 Section~\ref{sec:wronskian} all $t=\sum_i \dim V_i\le l$ scalar coordinate
 polynomials across all groups are linearly independent together. Put
 $s=\dim\sum_i V_i\le t$. By~\eqref{eq:bl-cond} applied to $\sum_i V_i$, we
-have $qs\ge t$. Moreover, a linear functional $\varphi\in W^*$ kills the sum
-polynomial $\sum_i P_i(X)$ identically if and only if $\varphi$ kills every
-$V_i$ (because the $t$ scalar coordinate polynomials are linearly
+have $qs\ge t$. Moreover, a linear functional $\varphi\in W_{\RR}^*$ kills
+the sum polynomial $\sum_i P_i(X)$ identically if and only if $\varphi$ kills
+every $V_i$ (because the $t$ scalar coordinate polynomials are linearly
 independent); hence the scalar coordinates of $\sum_i P_i(X)$ span an
 $s$-dimensional space of combinations of those $t$ polynomials vanishing to
 order at least $qB'$ at $\beta$. By Lemma~\ref{lem:wronskian}, the Wronskian
@@ -1776,18 +2044,20 @@ t(K'-t+1) + s(qB'-t+1)
 \;\ge\; t(K'-t+1) + t(B'-t+1) \;>\; t(K'+D'-1),
 \]
 using $qs\ge t$ and $s\le t$, which give
-$s(qB'-t+1)=qsB'-s(t-1)\ge tB'-t(t-1)=t(B'-t+1)$. This contradiction proves injectivity on the
-trimmed domain and establishes~\eqref{eq:dim-rank}. Since $D'>qwc$, exact
-integer division recovers $\Delta = l - \lfloor R/D'\rfloor$.
+$s(qB'-t+1)=qsB'-s(t-1)\ge tB'-t(t-1)=t(B'-t+1)$. This contradiction proves
+injectivity on the trimmed domain and establishes~\eqref{eq:dim-rank}. Since
+$D'>qwc$, exact integer division recovers $\Delta = l - \lfloor R/D'\rfloor$.
 
-To recover $\dim(L_i\cap S_*)$ in parallel for each $i$, replicate the entire
-list $l+1$ times, multiply $q$ by $l+1$, and append one extra copy of $L_i$,
-giving objective $(l+1)d_q(S)+\dim(L_i\cap S)$. Any non-maximizer of $d_q$
-loses at least $l+1$ in the first term and gains at most $l$ in the second,
-so every maximizer of the perturbed objective maximizes $d_q$; among
-maximizers of $d_q$, the largest maximizer $S_*$ uniquely maximizes
-$\dim(L_i\cap S)$. Subtracting $(l+1)\Delta$ from the perturbed maximum
-yields $\dim(L_i\cap S_*)$ exactly via Section~\ref{sec:linalg}.
+To recover $\dim(L_i\cap S_*)$ in parallel for each surviving $i$, replicate
+the entire list $l+1$ times, multiply $q$ by $l+1$, and append one extra copy
+of $L_i$, giving objective $(l+1)d_q(S)+\dim(L_i\cap S)$. Any non-maximizer
+of $d_q$ loses at least $l+1$ in the first term and gains at most $l$ in the
+second, so every maximizer of the perturbed objective maximizes $d_q$; among
+maximizers of $d_q$, since $S\subseteq S_*$ for every maximizer $S$, the
+largest maximizer $S_*$ attains the maximum of $\dim(L_i\cap S)$ by inclusion
+(and only this maximum value is recovered). Subtracting $(l+1)\Delta$ from
+the perturbed maximum yields $\dim(L_i\cap S_*)$ exactly via
+Section~\ref{sec:linalg}.
 \end{proof}
 
 \subsection{Existential real positive-definite scaling}\label{sec:scaling}
@@ -1899,46 +2169,63 @@ $r(J)-|J|\ge pm/2$ disjoint paired routes.
 
 \subsection{A deterministic packing round and complexity analysis}\label{sec:one-round}
 
-Let $M\ge 1$ be the current pair count and $h_M=\lceil\log_2(M+2)\rceil$. If
-no pair is individually linkable ($r(\{i\})<2$ for all $i$), return
-$\varnothing$. Otherwise, run $M$ parallel branches guessing the optimum
-$g\in\{1,\dots,M\}$. In branch $g$, start with the set of individually
-feasible pairs and repeat while the current surviving pair count $m\ge 1$:
+Let $M_0\ge 1$ be the original pair count of the input instance, and keep
+both $h_M=\lceil\log_2(M_0+2)\rceil$ and the precision parameter $D$
+from~\eqref{eq:D-precision} (chosen with $M=M_0$) fixed as upper bounds
+throughout all outer rounds. In a given round, if no pair is individually
+linkable ($r(\{i\})<2$ for all surviving $i$), return $\varnothing$.
+Otherwise, run $M_0$ parallel branches guessing the optimum
+$g\in\{1,\dots,M_0\}$, giving every branch the same uniform cap of
+$64h_M+1$ peeling stages. In branch $g$, start with the set of individually
+feasible pairs ($m\le M_0$) and iterate for at most $64h_M+1$ stages while
+$m\ge 1$:
 \begin{enumerate}
 \item Set $q=\lceil 128 h_M m/g\rceil$, and compute $\Delta$ and all
 $\dim(L_i\cap S_*)$ via Lemma~\ref{lem:dim-test}.
-\item If $\Delta\le mD/8$, invoke Lemma~\ref{lem:sampling} to extract a
-feasible paired linkage and finish branch $g$.
+\item If $\Delta\le mD/8$, invoke Lemma~\ref{lem:sampling} to obtain a subset
+$J$ maximizing $r(J)-|J|$ (and an explicit feasible paired linkage completing
+at least $r(J)-|J|$ pairs) and finish branch $g$.
 \item Otherwise, remove the heavy set
 $B_0=\{i : \dim(L_i\cap S_*)\ge D/16\}$ from the active list and continue.
 \end{enumerate}
-Across all branches $g=1,\dots,M$, verify each output linkage and return the
-largest one.
+If branch $g$ empties ($m=0$) without reaching step~(2), it returns
+$\varnothing$. Across all branches $g=1,\dots,M_0$, compare the output
+subsets (by $r(J)-|J|$ or completed pair count) and return the largest
+verified output.
 
 \begin{lemma}[Single-round guarantee]\label{lem:round-guarantee}
-If the current optimum is $k\ge 1$, branch $g=k$ terminates in $O(h_M)$
-peeling steps and outputs at least $k/(4096 h_M)$ simultaneously routable
-pairs.
+Every branch $g\in\{1,\dots,M_0\}$ terminates within $64h_M+1$ peeling steps
+and satisfies $vc/D\le pm/8$ whenever it reaches step~(2). If the current
+optimum is $k\ge 1$, branch $g=k$ reaches step~(2) and outputs a subset $J$
+with $r(J)-|J|\ge k/(4096 h_M)$ (hence at least $k/(4096 h_M)$
+simultaneously routable pairs).
 \end{lemma}
 \begin{proof}
-Follow branch $g=k$ and fix an optimal routable family $O$ of $k$ pairs.
-Whenever step~(3) executes with $b=|B_0|$, the inequality $\Delta > mD/8$
-implies
+In \emph{any} branch $g\in\{1,\dots,M_0\}$, whenever step~(3) executes with
+$b=|B_0|$, the inequality $\Delta > mD/8$ implies
 \[
 \frac{mD}{8} + q\dim S_* \;<\; \sum_{i=1}^m \dim(L_i\cap S_*)
 \;\le\; 2Db + \frac{mD}{16},
 \]
-so $b > m/32$ and $q\dim S_* < 2Db$. By Lemma~\ref{lem:slot-rep}, the
-subspaces $\{L_i : i\in O\}$ form a direct sum in $W$, hence so do their
-intersections with $S_*$. Consequently,
+so $b > m/32$ and $q\dim S_* < 2Db$. Because $b>m/32$ holds at every peeling
+step of every branch and $(31/32)^{64h_M} < e^{-2h_M} < 1/M_0$, every branch
+either reaches step~(2) or reaches $m=0$ within $64h_M+1$ stages. Moreover,
+whenever any branch $g\ge 1$ reaches step~(2) with $m\ge 1$, we have
+$q=\lceil 128 h_M m/g\rceil \le 128 h_M m + 1$, so
+$pm/8 = m/(64(q+1)) \ge 1/(64(128h_M+2)) \ge 1/(10^6(M_0+2)^2) \ge vc/D$
+by~\eqref{eq:D-precision}, validating Lemma~\ref{lem:sampling} uniformly on
+every branch.
+
+Now follow branch $g=k$ and fix an optimal routable family $O$ of $k$ pairs.
+By Lemma~\ref{lem:slot-rep}, the subspaces $\{L_i : i\in O\}$ form a direct
+sum in $W$, hence so do their intersections with $S_*$. Consequently,
 \[
 |O\cap B_0|\cdot\frac{D}{16} \;\le\; \dim S_* \;<\; \frac{2Db}{q}
 \quad\Longrightarrow\quad
 |O\cap B_0| \;<\; \frac{32b}{q} \;\le\; \frac{k}{4h_M}\cdot\frac{b}{m}.
 \]
-Because $b>m/32$, at most $O(h_M)$ peeling steps can occur before $m$ hits
-$0$. Across all peeling steps,
-$\sum \frac{b}{m} \le \sum_{a=1}^{M}\frac{1}{a} \le 1+\ln M \le 2h_M$,
+Across all peeling steps,
+$\sum \frac{b}{m} \le \sum_{a=1}^{M_0}\frac{1}{a} \le 1+\ln M_0 \le 2h_M$,
 so branch $g=k$ discards strictly fewer than $\frac{k}{4h_M}\cdot 2h_M = k/2$
 pairs from $O$. Thus $m$ never drops below $k/2$, forcing branch $g=k$ to
 reach step~(2) with $m\ge k/2$. At step~(2),
@@ -1948,9 +2235,8 @@ pm \;=\; \frac{m}{8(q+1)}
 \;\ge\; \frac{k}{8(128h_M + 4)}
 \;\ge\; \frac{k}{2048 h_M},
 \]
-since $m\ge k/2$ and $h_M\ge 2$. By~\eqref{eq:D-precision},
-$vc/D\le 1/(10^6(M+2)^2) \le pm/8$, so Lemma~\ref{lem:sampling} outputs at
-least $pm/2 \ge k/(4096 h_M)$ pairs.
+since $m\ge k/2$ and $h_M\ge 2$. By Lemma~\ref{lem:sampling}, branch $g=k$
+outputs $J$ with $r(J)-|J|\ge pm/2 \ge k/(4096 h_M)$ pairs.
 \end{proof}
 
 Notice that deleting the arcs used by the returned routes reduces the
@@ -1986,7 +2272,14 @@ pair has $\dim L_i^{(A)}=2D$, and every jointly extendible family forms a
 direct sum.
 
 Run the single packing round of Section~\ref{sec:one-round} on the contracted
-instance to obtain a subset $J\subseteq\{1,\dots,M\}\setminus A$ achieving
+instance $(L_i^{(A)}, r_A)$ using the original upper bounds $h_M$ and $D$:
+at step~(2) of each branch $g\in\{1,\dots,M_0\}$, evaluate the actual
+\emph{contracted surplus} $r_A(J)-|J|=\rho(E_A\cup E_J)-2|A|-|J|$ (via
+Lemma~\ref{lem:bip-search}(b)) across all residue-cell subsets $J$, and
+compare branches by their maximum contracted surplus (or, equivalently, run
+the prefix-rank completion below on each branch's best $J$ and take the
+largest completed extension). By Lemma~\ref{lem:round-guarantee}, the
+winning subset $J\subseteq\{1,\dots,M_0\}\setminus A$ satisfies
 $r_A(J)-|J|\ge k_A/(4096 h_M)$, where $k_A$ is the maximum number of further
 pairs jointly extendible atop $A$. To extract completed new pairs without
 dropping any pair in $A$, order the $2|J|$ individual terminals of $E_J$ as
@@ -2012,43 +2305,74 @@ gives
 \;\le\; r(A) + \sum_{i\in O\setminus A}\bigl(r(A\cup\{i\})-r(A)\bigr)
 \;\le\; 2|A| + |O\setminus A| \;\le\; 2|A| + k,
 \]
-whence $|A|\ge k/2$. One final call to Lemma~\ref{lem:bip-search}(b) computes
-explicit edge-disjoint routes to all $2|A|$ terminals of $E_A$. No extra pair
+whence $|A|\ge k/2$. One final call to Lemma~\ref{lem:bip-search}(b)
+(attaching unit arcs from $E_A$ to a fresh sink $t$ and applying parallel
+cycle erasure) computes $2|A|$ explicit edge-disjoint \emph{simple} directed
+paths from $s$ to all $2|A|$ terminals of $E_A$ (and in the vertex-capacitated
+model, vertex splitting yields vertex-disjoint simple routes). No extra pair
 can be added even by rerouting all of $A$. (The factor $1/2$ is tight for
 maximality alone, as shown by selecting the middle edge of a $4$-vertex
 path.) This proves Theorem~\ref{thm:paired}.
 
 For Corollary~\ref{cor:parity}(a), given a linear matroid explicitly
-represented over $\QQ$ (or a subfield of $\RR$ supporting exact $\NC$ linear
-algebra) with elements partitioned into $M$ pairs, simply take $L_i$ to be
-the span of pair $i$ with block width $D=1$ and zero approximation error
+represented over binary $\QQ$ (or over a fixed effective subfield
+$K\subseteq\RR$ equipped with the exact logspace-uniform $\NC$ linear-algebra
+primitives of Corollary~\ref{cor:parity}(a)) with elements partitioned into
+$M$ pairs, first discard all rank-$0$ and rank-$1$ pairs (whose pair span has
+dimension $<2$), and take $L_i$ to be the $2$-dimensional span of each
+surviving pair $i$ with block width $D=1$ and zero approximation error
 ($vc=0$). At each round, contract by the span of the selected pairs $A$
-(computing directly from the original representation matrix to keep
-polynomial bit lengths), use exact matrix ranks in place of $\rho$, and
-extract a basis of $E_J$ extending $A$ by parallel prefix ranks. The
-identical analysis gives $O(h_M^2)$ rounds, a first-round guarantee of
-$k/(4096 h_M)$, reroutable maximality, and $|A|\ge k/2$.
-Corollary~\ref{cor:parity}(b) follows immediately by applying
-Theorem~\ref{thm:paired} to the simultaneous unit-cost common contraction
-of~\cite{pw-qnc} and lifting the vertex-disjoint paired routes by its
-correspondence.
+(computing directly from the original representation matrix and selected
+index set to keep polynomial bit lengths), discard any pair $i\notin A$
+with contracted rank $r_A(\{i\})<2$, use exact matrix ranks in place of
+$\rho$, compare branches by contracted surplus $r_A(J)-|J|$, and extract a
+basis of $E_J$ extending $A$ by parallel prefix ranks. The identical analysis
+gives $O(h_M^2)$ rounds, a first-round guarantee of $k/(4096 h_M)$, reroutable
+maximality, and $|A|\ge k/2$.
+
+For Corollary~\ref{cor:parity}(b), given an arbitrary graph $G$ with a
+current matching $M$, apply the simultaneous unit-cost common contraction
+theorem of Peng and Wu~\cite[Theorem~4]{pw-qnc} in logspace-uniform $\NC$.
+If no $M$-augmenting path exists, return the empty family. Otherwise,
+\cite[Theorem~4]{pw-qnc} constructs in logspace-uniform $\NC$ a
+vertex-capacitated common contracted network $N$ whose paired linkages
+correspond to shortest $M$-augmenting paths of physical length $2\lambda-1$,
+together with a deterministic $\NC$ lifting map satisfying: (i)~every
+vertex-disjoint family of shortest $M$-augmenting paths in $G$ projects to a
+vertex-disjoint paired routing of the same size in $N$; (ii)~every
+vertex-disjoint paired routing in $N$ lifts in $\NC$ to a vertex-disjoint
+family of shortest $M$-augmenting paths of the same size in $G$; and
+(iii)~lifting preserves fixed-route maximality (because every visited atom
+uses its base, any additional shortest $M$-augmenting path vertex-disjoint
+from the lifted family projects together with the lifted family to a strictly
+larger disjoint paired routing in $N$). Normalizing paired leaves with
+private final arcs and applying Theorem~\ref{thm:paired} to $N$ produces a
+reroutably maximal paired routing $A$ of size at least half the optimum of
+$N$; by~(i)--(ii) this optimum equals the maximum number of vertex-disjoint
+shortest $M$-augmenting paths in $G$, and lifting $A$ via~(ii)--(iii) yields
+a maximal collection of vertex-disjoint shortest simple augmenting paths in
+$G$ achieving at least half the maximum packing.
 \end{proof}
 
 \subsection{A blocker of at most four arcs per selected pair}\label{sec:blocker}
 
 \begin{proof}[Proof of Corollary~\ref{cor:blocker}]
 Let $A$ be a reroutably maximal packing of $a=|A|$ pairs, and let $F$ be an
-edge-disjoint flow from $s$ to the $2a$ private terminals of $E_A$ (computed
-via Lemma~\ref{lem:bip-search}(b)). Form the residual digraph $D_F$ on $V$
-(reversing the arcs of $F$ and omitting any auxiliary sink arcs), let $U$ be
-the set of vertices reachable from $s$ in $D_F$, and let $Z=V\setminus U$.
-Every terminal in $E_A$ has in-degree $1$ and out-degree $0$ in $D$, hence
-has no incoming arc in $D_F$ and lies in $Z$. No original arc of $D$ leaves
-$U$ unused (else its head would lie in $U$), and no original arc entering $U$
-is used (else its reverse would leave $U$ in $D_F$, impossible since $F$ is
-an acyclic flow out of $s$ after dropping cycles). Therefore, the set
-$H_0=\bd^+_D U$ consists solely of used arcs of $F$ and has cardinality
-$|H_0|=2a$. Include all arcs of $H_0$ in the blocker $H$.
+edge-disjoint flow of $2a$ simple paths from $s$ to the $2a$ private
+terminals of $E_A$ (computed via Lemma~\ref{lem:bip-search}(b)). Form the
+labelled residual digraph $D_F$ on $V$ (reversing each arc copy in $F$,
+keeping unused arc copies forward, and omitting any auxiliary sink arcs), let
+$U$ be the set of vertices reachable from $s$ in $D_F$, and let
+$Z=V\setminus U$. Every terminal in $E_A$ has in-degree $1$ and out-degree
+$0$ in $D$, hence has no incoming arc in $D_F$ and lies in $Z$. No original
+arc of $D$ leaves $U$ unused (else its head would be reachable from $s$ in
+$D_F$ and lie in $U$), and no original arc of $D$ entering $U$ from $Z$ is
+used in $F$ (else its reversed arc in $D_F$ would leave $U$ into $Z$,
+contradicting reachability closure of $U$; no acyclicity of $F$ is required).
+By flow conservation on $U$ (since $s\in U$ has net outflow $2a$,
+$E_A\subseteq Z$, and every vertex in $U\setminus\{s\}$ has zero net flow),
+the set $H_0=\bd^+_D U$ consists solely of used arcs of $F$ and has
+cardinality $|H_0|=2a$. Include all arcs of $H_0$ in the blocker $H$.
 
 Inside the induced residual digraph $D_F[U]$, for every single residual arc
 $e$ inside $U$, let $X_e\subseteq U$ be the set of vertices that become
@@ -2088,9 +2412,15 @@ from $s$ (the two private terminal arcs cannot both be cut by one arc). Thus
 $\{a_i,b_i\}\subseteq X_e\subseteq X$ for some inclusion-maximal set $X$. In
 $D-H$, no path from $s$ can reach $Z$, and only a single arc of $D[U]$ enters
 $X$ from $U\setminus X$; hence no two edge-disjoint paths in $D-H$ can reach
-$a_i$ and $b_i$. In the vertex-capacitated version, charge each arc in $H$ to
-the unique capacity vertex it reserves (or its private terminal's parent
-vertex), giving at most $4a$ blocking vertices.
+$a_i$ and $b_i$. In the vertex-capacitated version (where roots and terminal
+parent vertices are permitted to be blocked), map each arc of $H$ in the
+split network deterministically to a single original vertex---sending a feeder
+arc $s\to r_{\mathrm{in}}$ to its root $r$, a split arc
+$v_{\mathrm{in}}\to v_{\mathrm{out}}$ to $v$, an original transition arc
+$u_{\mathrm{out}}\to v_{\mathrm{in}}$ to $v$, and a private terminal
+extension arc $v_{\mathrm{out}}\to t$ to its parent vertex $v$---and delete
+duplicates. Every route traversing an arc of $H$ visits its assigned vertex,
+yielding a blocking set of at most $|H|\le 4a$ vertices.
 \end{proof}
 
 As illustrated in Figure~\ref{fig:obstructions}(b), paying only for the $2a$
@@ -2112,47 +2442,65 @@ finite consistency checks across nine suites:
 \begin{enumerate}
 \item \emph{Selection and MIS:} executes Lemma~\ref{lem:implicit-pack}
 (residue arrangement cells, conditional expectations, and maximal disjoint
-packing) on $9$ proposal batches across random overlapping families and
-verifies Lemma~\ref{lem:mis} on all $1{,}098$ labelled simple graphs of order
-$2$ through $5$.
+packing) on $9$ proposal batches across random overlapping families, verifies
+Lemma~\ref{lem:mis} on all $1{,}098$ labelled simple graphs of order $2$
+through $5$ ($1{,}163$ MIS rounds), and checks the exact common-denominator
+product score and integer cross-product comparisons ($10$ pair comparisons)
+on the $d=2048$ prime-denominator instance ($137$ primes, $19$-bit
+descriptions, $1{,}455$-bit reduced denominator).
 \item \emph{Walk recurrence:} compares weighted bounded-length walk prefix
 counts against direct Cartesian enumeration of $6{,}248$ padded walk
 descriptions across $1{,}435$ prefixes (including $6{,}144$ repeated-step
-descriptions).
-\item \emph{Fixed-degree $r$-graphs:} tests $325$ random and named $r$-graphs
-($r\in\{3,4,5,6,8,10,12,16\}$, $n\le 10$) across $3{,}077$ rotation steps and
-$2{,}299$ lifts, verifies laminar tight-cut lifting on $130$ prescribed-edge
-queries ($1{,}362$ quotient states), and checks both disjoint and containing
-strict interval descents on two explicit $24$-vertex simple $4$-graphs.
-\item \emph{Edge-case regressions (Remark~\ref{rem:q-equals-s} and copy
-pointers):} constructs the concrete $12$-vertex connected $4$-graph with
-$s=1$ in Figure~\ref{fig:obstructions}(a), confirming that $X_2$ isolates at
-$q=s=1$ and creates $8$ disconnected tight odd $5$-sets ($4$ disconnected
-even in $\supp(G)$), while Trial~1 directly yields a valid $4$-graph with
-$64$ verified matching lifts; checks doubled instances with $s=2$ (including
-doubled Petersen on an $8$-cycle) where intermediate newly tight sets at
-$1\le q<s$ are connected and meet $C$; and tests explicit port-pointer
-lifting across parallel exterior ports incident to distinct inside vertices.
+descriptions) on small cubic examples with walk length cap $4$.
+\item \emph{Fixed-degree $r$-graphs:} tests $325$ small $r$-graphs
+($r\in\{3,4,5,6,8,10,12,16\}$, $n\le 10$, mainly unions of random perfect
+matchings plus named graphs) across $3{,}077$ rotation steps and $2{,}299$
+lifts, verifies laminar tight-cut lifting on $130$ prescribed-edge queries
+($1{,}362$ quotient states), and checks both disjoint and containing strict
+interval descents on two explicit $24$-vertex simple $4$-graphs.
+\item \emph{$r$-graph edge-case regressions (Remark~\ref{rem:q-equals-s},
+copy pointers, and residual deletion semantics):} constructs the concrete
+$12$-vertex connected $4$-graph with $s=1$ in Figure~\ref{fig:obstructions}(a),
+confirming that $X_2$ isolates at $q=s=1$ and creates $8$ disconnected tight
+odd $5$-sets ($4$ adjacent to $X_2$ dropping $6\to 4$, and $4$ disconnected
+even in $\supp(G)$ dropping $8\to 4$), while Trial~1 directly yields a valid
+$4$-graph whose \emph{all} $112$ labelled perfect matchings lift cleanly to
+$G$; checks doubled instances with $s=2$ (including doubled Petersen on an
+$8$-cycle) where intermediate newly tight sets at $1\le q<s$ are connected
+and meet $C$; tests explicit port-pointer lifting across parallel exterior
+ports incident to distinct inside vertices; and tests the residual-subgraph
+certificate semantics $J=(G'-D)[K]$ on all $322$ connected $6$-vertex
+$4$-graph ring instances (lengths $4$ and $6$), confirming that the residual
+test rejects all $31$ unsafe rotations (whereas reinducing $K$ in $G'$
+falsely accepts all $31$).
 \item \emph{Bipartite $0/1$ costs:} exhaustively checks all $19{,}683$
 weighted $3\times 3$ masks ($15{,}632$ feasible), Bellman--Ford potentials,
-$247$ distinct tight Taylor matrices, and the dual valuation bound $<D/2$.
-\item \emph{Taylor columns and linkage slots:} checks $4{,}164$ exhaustive
-subset restrictions ($n\le 3$), $16$ exact floor decodings ($D=17$), and
-$384$ linkage quotients modulo $1000003$ ($192$ acyclic and $192$ with
-directed $2$-cycles).
+$247$ distinct tight Taylor matrices (at smaller width $D=3$), and the dual
+valuation bound $<D/2$ (at $D=469$ for one representative optimal potential
+per tight support).
+\item \emph{Taylor columns, linkage slots, and cycle erasure:} checks
+$4{,}164$ exhaustive subset restrictions ($n\le 3$, widths $D\in\{2,3\}$),
+$16$ exact rational floor decodings ($D=17$), $384$ modular linkage quotients
+at width $2$ modulo $1000003$ ($192$ acyclic and $192$ with directed
+$2$-cycles), and $4$ nonsimple slot-trail cycle-erasure regressions (including
+$s\to u\to v\to u\to t$, repeated source, repeated sink, and nested cycles).
 \item \emph{Subspace-deficiency tests:} tests exact rational floor decoding
 of $\Delta$ on $6$ small line configurations, $74$ random modular instances
-with $325$ perturbed derivative-dimension checks, and $44$ transformed
-$5$-dimensional coordinate-plane instances.
+(widths $D\in\{1,\dots,4\}$) with $325$ perturbed derivative-dimension values
+checked by direct candidate-subspace enumeration, and $44$ transformed
+$5$-dimensional coordinate-plane instances (modular width $2$).
 \item \emph{Pairwise sampling:} tests $41$ coordinate-subspace packing rounds
-using exact residue cells, $100$ pairwise score lower bounds~\eqref{eq:score-lower},
-and $3$ large star-plus-matching instances triggering peeling with the exact
-theorem constants.
+using exact residue cells (with brute-force optimum guesses on small graphs),
+$100$ scalar pairwise score lower bounds~\eqref{eq:score-lower}, and $3$
+large star-plus-matching peeling instances with the exact theorem constants.
 \item \emph{Paired routing and $4a$-blockers:} checks the $8$-vertex example
-of Figure~\ref{fig:obstructions}(b), $320$ random directed networks
-($12{,}070$ rank subsets, $320$ reroutable maximal packings, $321$ verified
-$4a$-blockers, and $85$ instances where $H_0$ alone is insufficient), and the
-factor-$2$ tightness example.
+of Figure~\ref{fig:obstructions}(b), $320$ random layered directed networks
+($12{,}070$ rank subsets, $320$ reroutable maximal packings tested via
+randomized active subsets with singleton fallback, $321$ verified
+$4a$-blockers, and $85$ instances where $H_0$ alone is insufficient: the
+fixed $8$-vertex example plus $84$ of the $320$ random networks), a cyclic
+path-union blocker regression ($s\to u\to v\to a$ and $s\to v\to u\to b$),
+and the factor-$2$ tightness example.
 \end{enumerate}
 These checks verify selected combinatorial identities, algebraic inequalities,
 and small-instance executions; asymptotic circuit depth, logspace uniformity,
@@ -2191,7 +2539,7 @@ T. C. Biedl, P. Bose, E. D. Demaine and A. Lubiw.
 \bibitem{cggrt}
 A. Chatterjee, S. Ghosh, R. Gurjar, R. Raj and T. Thierauf.
 \href{https://eccc.weizmann.ac.il/report/2026/100/}{Bipartite matching is in NC}.
-\emph{Electronic Colloquium on Computational Complexity}, TR26-100, 2026.
+\emph{Electronic Colloquium on Computational Complexity}, TR26-100, 2026 (revised technical report, November 2026).
 
 \bibitem{dkreg}
 E. Dahlhaus and M. Karpinski.
@@ -2235,7 +2583,13 @@ In \emph{MFCS 2026}, LIPIcs 386, 11:1--11:14, 2026.
 
 \bibitem{gor}
 R. Gurjar, T. Oki and R. Raj.
-\arx{2402.18276}, \emph{Fractional linear matroid matching is in quasi-NC}, 2024.
+\paper{10.4230/LIPIcs.ESA.2024.63}{Fractional linear matroid matching is in quasi-NC}.
+In \emph{ESA 2024}, LIPIcs 308, 63:1--63:14, 2024.
+
+\bibitem{ip73}
+A. W. Ingleton and M. J. Piff.
+\paper{10.1016/0095-8956(73)90031-2}{Gammoids and transversal matroids}.
+\emph{Journal of Combinatorial Theory, Series B} 15(1), 51--68, 1973.
 
 \bibitem{kuw}
 R. M. Karp, E. Upfal and A. Wigderson.
@@ -2250,6 +2604,11 @@ S. Kopparty and S. Saraf.
 L. Lov\'asz.
 \paper{10.1016/0095-8956(80)90066-0}{Matroid matching and some applications}.
 \emph{Journal of Combinatorial Theory, Series B} 28(2), 208--236, 1980.
+
+\bibitem{lovasz81}
+L. Lov\'asz.
+The matroid matching problem.
+In \emph{Algebraic Methods in Graph Theory, Vol.~II}, Colloquia Mathematica Societatis J\'anos Bolyai 25, 495--517, North-Holland, 1981.
 
 \bibitem{lp}
 L. Lov\'asz and M. D. Plummer.
@@ -2266,15 +2625,20 @@ K. Mulmuley, U. V. Vazirani and V. V. Vazirani.
 \paper{10.1007/BF02579206}{Matching is as easy as matrix inversion}.
 \emph{Combinatorica} 7(1), 105--113, 1987.
 
+\bibitem{os25}
+T. Oki and T. Soma.
+\paper{10.1137/22M1537096}{Algebraic algorithms for fractional linear matroid parity via non-commutative rank}.
+\emph{SIAM Journal on Computing} 54(1), 134--162, 2025.
+
 \bibitem{pw-qnc}
 Q. Peng and P. Wu.
-\paper{10.5281/zenodo.25532797}{General perfect matching in quasi-$\NC^2$: Exact counting of shortest augmenting paths in NC and deterministic $\NC^3$ search for one path}.
-Zenodo, 2026.
+\paper{10.5281/zenodo.25542094}{General perfect matching in quasi-$\NC^2$: Exact counting of shortest augmenting paths in NC and deterministic $\NC^3$ search for one path}.
+Preprint, Zenodo, 2026.
 
 \bibitem{pw-petersen}
 Q. Peng and P. Wu.
 \paper{10.5281/zenodo.25535655}{Deterministic NC Perfect Matching and Weighted-Spanning Perfect Matchings in Bridgeless Cubic Multigraphs}.
-Zenodo, 2026.
+Preprint, Zenodo, 2026.
 
 \bibitem{petersen}
 J. Petersen.

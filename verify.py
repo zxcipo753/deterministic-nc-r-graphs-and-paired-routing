@@ -15,7 +15,7 @@ from collections import Counter, deque
 from fractions import Fraction
 from functools import lru_cache
 from itertools import combinations, permutations, product
-from math import comb, gcd
+from math import comb, gcd, isqrt
 from random import Random
 
 
@@ -354,6 +354,83 @@ def selection_and_mis_suite(C):
             )
             C['MIS graphs'] += 1
 
+    # Regression: exact common-denominator product score on the d=2048
+    # prime-denominator instance (where the reduced denominator has 1,455 bits,
+    # exceeding O(p) for 19-bit descriptions).
+    d = 2048
+    primes = [
+        a
+        for a in range(d // 2, d)
+        if all(a % b for b in range(2, isqrt(a) + 1))
+    ]
+    check(len(primes) == 137, 'prime count in (1024, 2048)')
+    desc_bits = sum(a + d - 1 for a in primes).bit_length()
+    check(desc_bits == 19, 'description bit length')
+
+    # Rows: for each prime a, row 2*k is x_a (count a) and row 2*k+1 is y_a
+    # (count d). Element 2*k is x_a (counts a, 1) and element 2*k+1 is y_a
+    # (counts 1, d).
+    m_rows = 2 * len(primes)
+    base_D = []
+    elem_counts = []
+    for k, a in enumerate(primes):
+        base_D.extend([a, d])
+        # (row_idx, count) pairs for element x_a and element y_a
+        elem_counts.append(((2 * k, a), (2 * k + 1, 1)))
+        elem_counts.append(((2 * k, 1), (2 * k + 1, d)))
+
+    def product_score(active):
+        D = [base_D[i] if active[i] else 1 for i in range(m_rows)]
+        # Balanced-style prefix/suffix exclusion products (no division needed)
+        pref = [1] * (m_rows + 1)
+        for i in range(m_rows):
+            pref[i + 1] = pref[i] * D[i]
+        suff = [1] * (m_rows + 1)
+        for i in range(m_rows - 1, -1, -1):
+            suff[i] = suff[i + 1] * D[i]
+        P_all = pref[m_rows]
+        E = [pref[i] * suff[i + 1] for i in range(m_rows)]
+        Q = P_all * P_all
+        num = Q * sum(active)
+        for pairs in elem_counts:
+            s1 = 0
+            s2 = 0
+            for idx_r, c_rv in pairs:
+                if active[idx_r]:
+                    term = E[idx_r] * c_rv
+                    s1 += term
+                    s2 += term * term
+            num -= s1 * s1 - s2
+        return num, Q
+
+    all_active = [1] * m_rows
+    num_all, den_all = product_score(all_active)
+    exact_all = 2 * len(primes) - 2 * sum(
+        Fraction(1, a) + Fraction(1, d) for a in primes
+    )
+    check(Fraction(num_all, den_all) == exact_all, 'product score exact')
+    check(exact_all.denominator.bit_length() == 1455, '1455-bit reduced den')
+    # Compare candidate active vectors via exact integer cross-products
+    variants = [
+        all_active,
+        [0 if i == 0 else 1 for i in range(m_rows)],
+        [0 if i == 1 else 1 for i in range(m_rows)],
+        [0 if i in (0, 1) else 1 for i in range(m_rows)],
+        [0 if i % 2 == 1 else 1 for i in range(m_rows)],
+    ]
+    prod_vals = [product_score(act) for act in variants]
+    frac_vals = [Fraction(n_v, q_v) for n_v, q_v in prod_vals]
+    for i, j in combinations(range(len(variants)), 2):
+        n1, q1 = prod_vals[i]
+        n2, q2 = prod_vals[j]
+        check(
+            (n1 * q2 > n2 * q1) == (frac_vals[i] > frac_vals[j])
+            and (n1 * q2 == n2 * q1) == (frac_vals[i] == frac_vals[j]),
+            'cross-product comparison',
+        )
+        C['product score comparisons'] += 1
+    C['prime score den bits'] = exact_all.denominator.bit_length()
+
 
 # ---------------------------------------------------------------------------
 # Suite 2: Weighted bounded-length walk prefix counting
@@ -465,7 +542,7 @@ def walk_oracle_suite(C):
 
 
 # ---------------------------------------------------------------------------
-# Suite 3: Part I — Fixed-degree r-graphs, tight cuts, descents, P1-1 & P2-2
+# Suite 3: Part I — Fixed-degree r-graphs, tight cuts, descents & regressions
 # ---------------------------------------------------------------------------
 
 def r_graph(G, degree):
@@ -546,7 +623,7 @@ def minimal_deficiencies(H, r):
 def apply_interval(G, cycle, q, L, X=frozenset()):
     """Apply q full units + 1 extra unit on indices L, then contract X.
     Returns (H, parts, port_ptrs) where each edge copy j in H stores a pointer
-    port_ptrs[j] to a specific original edge index in G (P2-2).
+    port_ptrs[j] to a specific original edge index in G.
     """
     orig_by_pair = {}
     for idx, e in enumerate(G.E):
@@ -737,9 +814,13 @@ def rotated_trials(C):
     two_failure_cases(C)
 
 
-def p1_q_equals_s_and_port_regression(C):
-    """Dedicated regression test for the P1-1 (q = s disconnected tight clean
-    odd set) repair in Lemma 15 and the P2-2 parallel port-pointer lift.
+def rgraph_edge_case_regressions(C):
+    """Dedicated regression tests for:
+    - Part A/B: the q = s disconnected tight clean odd set repair in Lemma 13;
+    - Part C: parallel port-pointer lifting across distinct inside endpoints;
+    - Part D: the residual-subgraph deletion semantics J = (G' - D)[K] in the
+      recursive (r - 2)-failure certificate (6-vertex 4-graph counterexample
+      and exhaustive 322-instance check rejecting all 31 unsafe rotations).
     """
     # Part A: Concrete 12-vertex connected loopless 4-graph with s = 1 on the
     # 8-cycle C = (4, 0, 1, 5, 6, 2, 3, 7).
@@ -791,15 +872,13 @@ def p1_q_equals_s_and_port_regression(C):
             check(len(G.components(X)) == 1 and len(G.bd(X)) == 6)
         C['q=s disconnected tight sets'] += 1
 
-    # Confirm that Trial 1 directly admits perfect matchings and ALL lift to G.
+    # Confirm that Trial 1 directly admits perfect matchings and ALL 112 lift to G.
     lifted = 0
     for M in H_trial1.matchings():
         orig_M = {ptrs1[j] for j in M}
         check(G.is_matching(orig_M), 'Trial 1 lift failed')
         lifted += 1
-        if lifted >= 64:
-            break
-    check(lifted == 64, 'Trial 1 lifts')
+    check(lifted == 112, 'Trial 1 lifts', lifted)
     C['Trial 1 verified lifts'] += lifted
 
     # Part B: Double all multiplicities to get an 8-graph with s = 2.
@@ -851,7 +930,7 @@ def p1_q_equals_s_and_port_regression(C):
     check(tight_mid > 0, 'expected intermediate tight odd set at q=1<s=2')
     C['intermediate newly tight sets'] += tight_mid
 
-    # Part C (P2-2): Parallel port pointers when a contracted odd set X has two
+    # Part C: Parallel port pointers when a contracted odd set X has two
     # boundary edges to the SAME exterior vertex w from DISTINCT inside vertices
     # x1, x2 in X. Verify distinct port pointers lift each copy to its exact hole.
     # Build a 4-graph on 6 vertices: odd triangle X={0,1,2} with internal
@@ -896,6 +975,143 @@ def p1_q_equals_s_and_port_regression(C):
         check(Gp.is_matching(lifted_M) and orig_port in lifted_M)
         C['parallel port lifts'] += 1
     check(seen_holes == {0, 1}, 'both distinct inside endpoints lifted')
+
+    # Part D: Residual-subgraph deletion semantics J = (G' - D)[K] in
+    # the recursive (r - 2)-failure safety certificate. Reinducing K in G'
+    # silently restores internal failed edges of D and accepts unsafe rotations.
+    def cert_check_4graph(edges_list, ring_verts, restore_internal):
+        @lru_cache(None)
+        def comp_of(u, D_f):
+            S = {u}
+            for _ in range(6):
+                for idx_e, (a_e, b_e) in enumerate(edges_list):
+                    if idx_e not in D_f and (a_e in S or b_e in S):
+                        S.add(a_e)
+                        S.add(b_e)
+            return frozenset(S)
+
+        @lru_cache(None)
+        def survives(u, D_f):
+            K = comp_of(u, D_f)
+            if len(K) % 2:
+                return False
+            inside = [
+                idx_e
+                for idx_e, (a_e, b_e) in enumerate(edges_list)
+                if a_e in K and b_e in K and idx_e not in D_f
+            ]
+            # Correct residual semantics (restore_internal=False): keep ALL of
+            # D_f deleted, so further deletions occur inside J = (G'-D)[K].
+            # Broken reinducing semantics (restore_internal=True): drop edges
+            # of D_f having both endpoints in K.
+            fixed = frozenset(
+                idx_e
+                for idx_e in D_f
+                if not restore_internal
+                or not (edges_list[idx_e][0] in K and edges_list[idx_e][1] in K)
+            )
+            return all(
+                len(comp_of(u, fixed | frozenset(X))) % 2 == 0
+                for k_d in range(3 - len(D_f))
+                for X in combinations(inside, k_d)
+            )
+
+        @lru_cache(None)
+        def safe(u, v, D_f):
+            if survives(u, D_f) or survives(v, D_f):
+                return True
+            if v not in comp_of(u, D_f):
+                return False
+            if len(D_f) == 2:
+                return True
+            failed = frozenset(
+                idx_e
+                for idx_e in range(len(edges_list))
+                if idx_e in D_f or not safe(u, v, D_f | {idx_e})
+            )
+            return v in comp_of(u, failed)
+
+        return all(
+            safe(u, v, frozenset()) for u, v in combinations(ring_verts, 2)
+        )
+
+    # Explicit 6-vertex 4-graph counterexample (a..f = 0..5):
+    # G  = ab bc bc ca   de ef ef fd   ad be af cd
+    # G' = ab bc bc ca ca de ef ef fd fd ad be   (rotate a-f-d-c-a, F={af,cd})
+    G_ce = Graph(
+        6,
+        [
+            (0, 1), (1, 2), (1, 2), (0, 2),
+            (3, 4), (4, 5), (4, 5), (3, 5),
+            (0, 3), (1, 4), (0, 5), (2, 3),
+        ],
+    )
+    check(G_ce.connected() and r_graph(G_ce, 4), '6-vertex counterexample G')
+    G_ce_rot = [
+        (0, 1), (1, 2), (1, 2), (0, 2), (0, 2),
+        (3, 4), (4, 5), (4, 5), (3, 5), (3, 5),
+        (0, 3), (1, 4),
+    ]
+    G_ce_p = Graph(6, G_ce_rot)
+    check(not r_graph(G_ce_p, 4), 'rotated G_ce has odd 2-cut {a,b,c}')
+    check(len(G_ce_p.bd(frozenset({0, 1, 2}))) == 2)
+    check(not cert_check_4graph(G_ce_rot, (0, 5, 3, 2), False), 'residual rejects')
+    check(cert_check_4graph(G_ce_rot, (0, 5, 3, 2), True), 'reinduced falsely accepts')
+
+    # Exhaustive 6-vertex 4-graph ring enumeration (ring lengths 4 and 6).
+    def multigraph_tails(remaining):
+        if max(remaining) == 0:
+            yield []
+            return
+        a_v = next(i for i, deg_v in enumerate(remaining) if deg_v)
+
+        def row(j, left, rem, acc):
+            if not left:
+                for tail in multigraph_tails(rem):
+                    yield acc + tail
+                return
+            if j == 6:
+                return
+            for mult in range(min(rem[j], left) + 1):
+                nxt = rem[:]
+                nxt[j] -= mult
+                yield from row(j + 1, left - mult, nxt, acc + [(a_v, j)] * mult)
+
+        nxt0 = remaining[:]
+        nxt0[a_v] = 0
+        yield from row(a_v + 1, remaining[a_v], nxt0, [])
+
+    for r_len in (4, 6):
+        ring_e = [edge(i, (i + 1) % r_len) for i in range(r_len)]
+        for tail in multigraph_tails([2] * r_len + [4] * (6 - r_len)):
+            G_edges = tail + ring_e
+            if not all(
+                sum((u in S) != (v in S) for u, v in G_edges) >= 4
+                for S in combinations(range(6), 3)
+            ):
+                continue
+            if r_len == 4 and not any(x < r_len <= y for x, y in tail):
+                continue
+            H_edges = G_edges[:]
+            s_val = min(G_edges.count(e_r) for e_r in ring_e[::2])
+            for i_r in range(0, r_len, 2):
+                for _ in range(s_val):
+                    H_edges.remove(ring_e[i_r])
+                    H_edges.append(ring_e[i_r + 1])
+            is_valid = all(
+                sum((u in S) != (v in S) for u, v in H_edges) >= 4
+                for S in combinations(range(6), 3)
+            )
+            C['6v 4-graph inputs'] += 1
+            res_ok = cert_check_4graph(H_edges, tuple(range(r_len)), False)
+            check(res_ok == is_valid, 'residual semantics must match exact 4-graph')
+            if not is_valid:
+                C['6v unsafe rotations rejected'] += 1
+                check(
+                    cert_check_4graph(H_edges, tuple(range(r_len)), True),
+                    'reinduced semantics falsely accepts unsafe rotation',
+                )
+    check(C['6v 4-graph inputs'] == 322 and C['6v unsafe rotations rejected'] == 31)
 
 
 # ---------------------------------------------------------------------------
@@ -1163,6 +1379,69 @@ def slot_suite(C):
             C['linkage quotients'] += 1
             if trial % 2 == 1:
                 C['cyclic linkage quotients'] += 1
+
+    # Regression: deterministic NC parallel cycle-erasure shortcutting
+    # on nonsimple slot trails (starting with s -> u -> v -> u -> t).
+    def parallel_shortcut_trail(verts, arcs):
+        k_len = len(arcs)
+        check(len(verts) == k_len + 1)
+        for i_e, (u_e, v_e) in enumerate(arcs):
+            check(u_e == verts[i_e] and v_e == verts[i_e + 1])
+        # Compute last occurrence l(i) of verts[i] in parallel
+        last_occ = [
+            max(j for j in range(i, k_len + 1) if verts[j] == verts[i])
+            for i in range(k_len + 1)
+        ]
+        # Strictly increasing successor map sigma(i) = l(i) + 1 (or stop if l(i) == k)
+        succ = [
+            last_occ[i] + 1 if last_occ[i] < k_len else k_len
+            for i in range(k_len + 1)
+        ]
+        # Follow sigma from 0 until reaching an index with last_occ[i] == k_len
+        out_verts = [verts[0]]
+        out_arcs = []
+        pos = 0
+        while last_occ[pos] < k_len:
+            arc_idx = last_occ[pos]
+            out_arcs.append(arcs[arc_idx])
+            nxt = succ[pos]
+            check(nxt > pos, 'successor must strictly increase')
+            out_verts.append(verts[nxt])
+            pos = nxt
+        check(out_verts[0] == verts[0] and out_verts[-1] == verts[-1])
+        check(len(out_verts) == len(set(out_verts)), 'must be simple path')
+        check(all(a in arcs for a in out_arcs), 'uses only original trail arcs')
+        for idx_a, (u_a, v_a) in enumerate(out_arcs):
+            check(u_a == out_verts[idx_a] and v_a == out_verts[idx_a + 1])
+        return out_verts, out_arcs
+
+    # Build the bipartite slot graph for D with arcs s->u, u->v, v->u, u->t
+    # (vertices 0=s, 1=u, 2=v, 3=t) and verify a perfect matching at f=1 yields
+    # the nonsimple trail s->u->v->u->t (no separate cycle), which shortcuts to s->u->t.
+    D_arcs = [(0, 1), (1, 2), (2, 1), (1, 3)]
+    # In the slot matching: left = incoming slots (source slot + 4 arc in-slots),
+    # right = outgoing slots (4 arc out-slots + sink slot).
+    # Matching source->arc0, arc0->arc1, arc1->arc2, arc2->arc3, arc3->sink
+    # is a valid perfect matching using every arc once!
+    trail_v = [0, 1, 2, 1, 3]
+    pv, pa = parallel_shortcut_trail(trail_v, D_arcs)
+    check(pv == [0, 1, 3] and pa == [(0, 1), (1, 3)], 's->u->v->u->t shortcut')
+    C['shortcut trails'] += 1
+
+    # Additional nonsimple trail cases: repeated source, repeated sink, nested cycles
+    extra_trails = [
+        ([0, 1, 0, 3], [(0, 1), (1, 0), (0, 3)], [0, 3]),
+        ([0, 3, 1, 3], [(0, 3), (3, 1), (1, 3)], [0, 3]),
+        (
+            [0, 1, 2, 3, 2, 1, 4, 5],
+            [(0, 1), (1, 2), (2, 3), (3, 2), (2, 1), (1, 4), (4, 5)],
+            [0, 1, 4, 5],
+        ),
+    ]
+    for tv, ta, expected_v in extra_trails:
+        sv, _ = parallel_shortcut_trail(tv, ta)
+        check(sv == expected_v, 'extra trail shortcut', tv, sv)
+        C['shortcut trails'] += 1
 
 
 # ---------------------------------------------------------------------------
@@ -1469,13 +1748,53 @@ def paired_suite(C):
         'factor two tight',
     )
 
+    # Regression for cyclic path union in Corollary 4 (blocker without
+    # assuming flow acyclicity): two simple paths s->u->v->a and s->v->u->b
+    # whose union contains the directed 2-cycle u <-> v (vertices 0=s, 1=u,
+    # 2=v, 3=a, 4=b, plus an extra pair (5,6) reachable via u,v).
+    cyc_arcs = [
+        (0, 1), (0, 2), (1, 2), (2, 1), (1, 3), (2, 4),
+        (1, 5), (2, 6),
+    ]
+    # Pair 0 is (3, 4), pair 1 is (5, 6); flow uses arcs 0,1,2,3,4,5
+    # (paths 0->1->2->4 and 0->2->1->3; union contains cycle 1<->2!).
+    # Note: only 2 arcs leave source 0, so pair 0 is reroutably maximal (a=1).
+    used_idx = {0, 1, 2, 3, 4, 5}
+    res_arcs = [
+        (v_c, u_c) if idx_c in used_idx else (u_c, v_c)
+        for idx_c, (u_c, v_c) in enumerate(cyc_arcs)
+    ]
+    # Compute reachable set U from s=0 in labelled residual digraph
+    U_cyc = {0}
+    for _ in range(7):
+        for u_c, v_c in res_arcs:
+            if u_c in U_cyc:
+                U_cyc.add(v_c)
+    Z_cyc = set(range(7)) - U_cyc
+    H0_cyc = [
+        idx_c
+        for idx_c, (u_c, v_c) in enumerate(cyc_arcs)
+        if u_c in U_cyc and v_c in Z_cyc
+    ]
+    # Closure + conservation alone force H0_cyc <= used_idx and |H0_cyc| == 2a == 2
+    check(set(H0_cyc) <= used_idx and len(H0_cyc) == 2, 'cyclic-union H0')
+    check({3, 4} <= Z_cyc and not any(
+        u_c in Z_cyc and v_c in U_cyc and idx_c in used_idx
+        for idx_c, (u_c, v_c) in enumerate(cyc_arcs)
+    ), 'no used arc enters U')
+    # Every pair is blocked after deleting H0_cyc (in fact H0_cyc = {0, 1} cuts s)
+    rem_cyc = {cyc_arcs[idx_c] for idx_c in range(len(cyc_arcs)) if idx_c not in H0_cyc}
+    for pa_t, pb_t in ((3, 4), (5, 6)):
+        check(len(flow(rem_cyc | {(pa_t, 7), (pb_t, 7)}, 0, 7)[1]) <= 1)
+    C['cyclic union blocker checks'] += 1
+
 
 def main():
     suites = [
         ('selection and MIS', selection_and_mis_suite),
         ('walk recurrence', walk_oracle_suite),
         ('fixed-degree r-graphs', rotated_trials),
-        ('P1 q=s and port pointers', p1_q_equals_s_and_port_regression),
+        ('r-graph edge-case regressions', rgraph_edge_case_regressions),
         ('bipartite 0/1 costs', weighted_face_suite),
         ('Taylor columns and slots', slot_suite),
         ('subspace dimension tests', overlap_suite),
